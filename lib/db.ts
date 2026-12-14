@@ -60,6 +60,21 @@ create table if not exists harvest_state (
   done boolean not null default false,
   updated_at timestamptz not null default now()
 );
+create table if not exists benchmark_truth (
+  question_id text primary key,
+  truth jsonb not null,
+  computed_at timestamptz not null default now()
+);
+create table if not exists benchmark_runs (
+  id serial primary key,
+  assistant text not null,
+  setup text not null,
+  answers jsonb not null,
+  scores jsonb not null,
+  mean_accuracy real not null,
+  answered integer not null,
+  created_at timestamptz not null default now()
+);
 -- One-time move (2026-12-13): "palo-alto" was the ArcGIS map data before the city's Junar
 -- portal took that name. Moves earlier ArcGIS records to "palo-alto-gis", a no-op afterwards.
 delete from harvest_state where city = 'palo-alto' and exists (select 1 from datasets where city = 'palo-alto' and platform = 'arcgis');

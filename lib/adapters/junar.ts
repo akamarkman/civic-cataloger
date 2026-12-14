@@ -244,14 +244,26 @@ export const junar: Adapter = {
   },
 
   async rows(_portal, meta, { limit, filter }) {
-    // The portal counts its header line as one of the rows it returns.
-    const { body, requestUrl } = await invoke(meta, { limit: limit + 1, page: 0, filter0: filter });
-    return { rows: table(body).rows.slice(0, limit), requestUrl };
+    // The portal returns at most 100 rows a page, one of them its header, and page N starts
+    // at data row N * (page size - 1). Larger requests walk the pages.
+    const pageSize = Math.min(limit + 1, 100);
+    const rows: Record<string, unknown>[] = [];
+    let firstUrl = "";
+    for (let page = 0; rows.length < limit; page++) {
+      const { body, requestUrl } = await invoke(meta, { limit: pageSize, page, filter0: filter });
+      if (!firstUrl) firstUrl = requestUrl;
+      const got = table(body).rows;
+      rows.push(...got);
+      if (got.length < pageSize - 1 || page > 60) break;
+    }
+    return { rows: rows.slice(0, limit), requestUrl: firstUrl + (limit > 99 ? " (and following pages)" : "") };
   },
 
   async count(_portal, meta, filter) {
     if (!meta.apiUrl) return null;
     const { body } = await invoke(meta, { limit: 1, page: 0, filter0: filter });
-    return body.fLength ?? null;
+    if (body.fLength == null) return null;
+    // With a filter the portal's total includes the header line.
+    return filter ? Math.max(0, body.fLength - 1) : body.fLength;
   },
 };

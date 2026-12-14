@@ -103,7 +103,10 @@ export default function CatalogPage() {
 
   return (
     <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px" }}>
-      <h1 style={{ fontSize: 34, margin: 0 }}>Civic Cataloger</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+        <h1 style={{ fontSize: 34, margin: 0 }}>Civic Cataloger</h1>
+        <a href="/benchmark" style={{ fontSize: 15 }}>Benchmark your AI assistant &rarr;</a>
+      </div>
       <p style={{ marginTop: 6, color: "#444", maxWidth: 720 }}>
         A card catalog for the open data of San Francisco Bay Area cities and counties. They publish thousands of datasets, many with cryptic names and no description.
         Connect an AI assistant below and it can search them all in plain words; when it works out what a dataset contains, it writes that down here for the next person.

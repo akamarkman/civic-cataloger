@@ -341,7 +341,7 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
       description: `Fetch rows from a dataset. Filter syntax depends on the platform the dataset lives on (get_dataset shows it as fromCity.platform):
 - Socrata (san-francisco): SoQL where clause, e.g. "status = 'Open' AND requested_datetime > '2026-01-01'"
 - ArcGIS (palo-alto map layers): SQL where clause, e.g. "STREET = 'Middlefield Road'"
-- Junar (palo-alto city portal, ids like dataviews-123): "columnN[contains]text", N counting columns from 0, e.g. "column1[contains]EMERSON"
+- Junar (palo-alto city portal, ids like dataviews-123): "columnN[contains]text", N counting columns from 0, e.g. "column1[contains]MIDDLEFIELD". Use one distinctive word: the portal matches each word separately, so "EL CAMINO" also matches "ABEL" and "CARMEL". Values may contain double spaces ("MIDDLEFIELD  ROAD").
 - CKAN (san-jose): full-text search words (no field conditions)
 Use get_dataset first to learn field names. Returns the exact request URL so answers can cite it.`,
       inputSchema: z.object({
