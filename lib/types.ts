@@ -1,4 +1,4 @@
-export type Platform = "socrata" | "ckan" | "arcgis";
+export type Platform = "socrata" | "ckan" | "arcgis" | "junar";
 
 /** Where a piece of metadata came from. */
 export type Provenance = "city" | "measured" | "ai_inferred";

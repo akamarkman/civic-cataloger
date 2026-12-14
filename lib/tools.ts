@@ -17,7 +17,7 @@ import { db } from "./db";
 import { toDcat, toMarcCollection, toMarkdown } from "./export";
 import { PORTALS, getPortal } from "./portals";
 
-export const SERVER_INSTRUCTIONS = `Civic Cataloger gives you one set of tools over city open-data portals that run on different platforms (Socrata, CKAN, ArcGIS), plus a permanent catalog that you help write.
+export const SERVER_INSTRUCTIONS = `Civic Cataloger gives you one set of tools over city open-data portals that run on different platforms (Socrata, CKAN, ArcGIS, Junar), plus a permanent catalog that you help write.
 
 How to work:
 1. Find data with search_datasets. It searches the cities live and the saved catalog, where earlier sessions may already have described a dataset the city left undocumented.
@@ -162,7 +162,8 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
       title: "Query dataset rows",
       description: `Fetch rows from a dataset. Filter syntax depends on the city's platform:
 - Socrata (san-francisco): SoQL where clause, e.g. "status = 'Open' AND requested_datetime > '2026-01-01'"
-- ArcGIS (palo-alto): SQL where clause, e.g. "STREET = 'Middlefield Road'"
+- ArcGIS (palo-alto-gis): SQL where clause, e.g. "STREET = 'Middlefield Road'"
+- Junar (palo-alto): "columnN[contains]text", N counting columns from 0, e.g. "column1[contains]EMERSON"
 - CKAN (san-jose): full-text search words (no field conditions)
 Use get_dataset first to learn field names. Returns the exact request URL so answers can cite it.`,
       inputSchema: z.object({

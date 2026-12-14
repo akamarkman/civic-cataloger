@@ -8,12 +8,21 @@ export const PORTALS: Portal[] = [
   {
     city: "palo-alto",
     name: "Palo Alto, CA",
+    platform: "junar",
+    homepage: "https://data.paloalto.gov/home",
+    endpoint: "https://data.paloalto.gov",
+    placeName: "Palo Alto (Calif.)",
+    notes:
+      "The city's main portal. Its documented data API address (api.data.paloalto.gov) no longer resolves, so tables are read the way the portal's own pages read them.",
+  },
+  {
+    city: "palo-alto-gis",
+    name: "Palo Alto, CA (map data)",
     platform: "arcgis",
     homepage: "https://opengis.cityofpaloalto.org/OpenGisData/",
     endpoint: "evmyRZRrsopdeog7",
     placeName: "Palo Alto (Calif.)",
-    notes:
-      "The city's former Junar portal (data.cityofpaloalto.org) is offline. Its open data now lives as ArcGIS Online services, most without descriptions.",
+    notes: "The city's map layers on ArcGIS Online, most without descriptions.",
   },
   {
     city: "san-francisco",

@@ -1,0 +1,1937 @@
+
+<!DOCTYPE html>
+<html lang="en-US">
+    <head>
+        
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-15500152-3"></script>
+    <script>
+// If production, track
+if(
+	document.location.hostname.search("microsites.test") == -1 &&
+	document.location.hostname.search("microsites.en.test") == -1 &&
+	document.location.hostname.search("ciudadabierta.site.staging.junar.com") == -1 &&
+	document.location.hostname.search("opencity.site.staging.junar.com") == -1 &&
+	document.location.hostname.search("junarops.opendata.junar.com") == -1 &&
+	document.location.hostname.search("junardemo.opendata.junar.com") == -1 &&
+	document.location.hostname.search("junarcity.opendata.junar.com") == -1
+) {
+  		window.dataLayer = window.dataLayer || [];
+  		function gtag(){dataLayer.push(arguments);}
+  		gtag('js', new Date());
+  		gtag('config', 'UA-15500152-3');
+}
+    </script>
+    
+    
+        <!-- Global site tag (gtag.js) - Google Analytics -->
+        <script async
+                src="https://www.googletagmanager.com/gtag/js?id=UA-15500152-4"></script>
+        <script>
+// If production, track
+if(
+	document.location.hostname.search("microsites.test") == -1 &&
+	document.location.hostname.search("microsites.en.test") == -1 &&
+	document.location.hostname.search("ciudadabierta.site.staging.junar.com") == -1 &&
+	document.location.hostname.search("opencity.site.staging.junar.com") == -1 &&
+	document.location.hostname.search("junarops.opendata.junar.com") == -1 &&
+	document.location.hostname.search("junardemo.opendata.junar.com") == -1 &&
+	document.location.hostname.search("junarcity.opendata.junar.com") == -1
+) {
+  		window.dataLayer = window.dataLayer || [];
+  		function gtag(){dataLayer.push(arguments);}
+  		gtag('js', new Date());
+  		gtag('config', 'UA-15500152-4');
+}
+        </script>
+    
+    
+    
+
+        
+        <meta charset="utf-8">
+        
+    <title>Business Registry : 2018 &middot; Open Data · City of Palo Alto</title>
+    <meta name="description" content="List of businesses registered in the Palo Alto Business Registry (BRC) between Jan 2018-Dec 2018." />
+    <link rel="canonical"
+          href="http://data.paloalto.gov/dataviews/251890/business-registry-2018/" />
+
+        <meta http-equiv="CACHE-CONTROL" content="max-age=0, no-store" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+        
+        <link rel="shortcut icon" href="https://www.cityofpaloalto.org/favicon.ico" />
+        
+        <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500"
+              rel="stylesheet">
+        
+        
+        
+            
+
+<link href="/static/core/styles/reset.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+
+<link href="/static/jquery-ui-dist/jquery-ui.min.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+
+<link href="/static/gritter/css/jquery.gritter.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+
+<link href="/static/core/styles/buttons.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+<link href="/static/core/styles/icons.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+<link href="/static/core/styles/structure.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+<link href="/static/core/styles/forms.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+<link href="/static/core/styles/overlay.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+<link href="/static/core/styles/commonModules.css"
+      type="text/css"
+      rel="stylesheet"
+      media="screen" />
+
+        
+        
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/static/microsites/styles/stickyFooter.css" />
+    
+        
+        <style>.loading.light{background-image:url("https://junar-cdn-portal.s3.us-east-1.amazonaws.com/2351/loading_image") !important;}</style>
+    
+
+        
+        
+            
+
+<script src="/static/core/scripts/pollyfill.js"></script>
+
+<script src="/jsi18n/"></script>
+
+<script src="/static/jquery/dist/jquery.min.js"></script>
+
+
+
+<script src="/static/jquery-migrate/dist/jquery-migrate.js"></script>
+
+<script src="/static/jquery-ui-dist/jquery-ui.min.js"></script>
+
+<script src="/static/gritter/js/jquery.gritter.min.js"></script>
+<script src="/static/core/scripts/modules/gritterUtils.js"></script>
+
+<script src="/static/%40brandextract/jquerytools/src/toolbox/toolbox.expose.js"></script>
+<script src="/static/%40brandextract/jquerytools/src/overlay/overlay.js"></script>
+
+<script src="/static/underscore/underscore.js"></script>
+<script src="/static/backbone/backbone-min.js"></script>
+<script src="/static/backbone.epoxy/backbone.epoxy.min.js"></script>
+<script src="/static/backbone-validation/dist/backbone-validation-min.js"></script>
+
+<script src="/static/moment/min/moment-with-locales.min.js"></script>
+<script src="/static/moment-timezone/builds/moment-timezone-with-data.min.js"></script>
+
+        
+        
+    <script src="/static/core/scripts/modules/authManager.js"></script>
+    <script src="/static/microsites/scripts/modules/base.js"></script>
+    <script src="/static/microsites/scripts/modules/header.js"></script>
+    
+    
+    
+    
+    
+
+
+<script src="/static/numeral/min/numeral.min.js"></script>
+<script src="/static/numeral/locales/es.js"></script>
+<script src="/static/numeral/locales/ja.js"></script>
+<script src="/static/numeral/locales/th.js"></script>
+<script src="/static/numeral/locales/chs.js"></script>
+<script src="/static/numeral/locales/en-au.js"></script>
+<script src="/static/numeral/locales/fr-ca.js"></script>
+<script src="/static/numeral/locales/en-gb.js"></script>
+<script src="/static/numeral/locales/de.js"></script>
+<script src="/static/numeral/locales/da-dk.js"></script>
+<script src="/static/numeral/locales/pt-br.js"></script>
+<script src="/static/numeral/locales/cs.js"></script>
+<script src="/static/numeral/locales/fr.js"></script>
+<script src="/static/numeral/locales/fi.js"></script>
+<script src="/static/numeral/locales/ru.js"></script>
+<script src="/static/numeral/locales/de-ch.js"></script>
+
+<script src="/static/core/scripts/libs/switchDateFormat.js"></script>
+
+<script src="/static/core/scripts/modules/v8.js"></script>
+
+
+        
+    <meta property="og:title"
+          content="Business Registry : 2018 &middot; Open Data · City of Palo Alto" />
+    <meta property="og:description" content="List of businesses registered in the Palo Alto Business Registry (BRC) between Jan 2018-Dec 2018." />
+    <meta property="og:image" content="https://s3-us-west-1.amazonaws.com/2351/logo" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="City of Palo Alto" />
+
+        
+    <!-- CSS Libs -->
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/static/gritter/css/jquery.gritter.css" />
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/static/core/scripts/libs/flexigrid.4/styles/flexigrid.pack.css" />
+    <!-- CSS -->
+    <link href="/static/core/styles/tabicons.css"
+          type="text/css"
+          rel="stylesheet"
+          media="screen" />
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/static/microsites/styles/components/embedOverlay.css" />
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/static/microsites/styles/detailPage.css" />
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/static/microsites/styles/viewDataStream.css" />
+    <!-- JS LIBS -->
+    <script src="/static/jquery-client/jquery.client.js"></script>
+    <script src="/static/core/scripts/libs/preloader.js"></script>
+    
+    <script src="/static/jquery.browser/dist/jquery.browser.min.js"></script>
+    <script src="/static/core/scripts/libs/flexigrid.4/source/flexigrid.js"></script>
+    <script src="/static/backbone.collectionview/dist/backbone.collectionview.min.js"></script>
+    
+    <script charset="utf-8"
+            src="https://bit.ly/javascript-api.js?version=latest&amp;login=junar&amp;apiKey=R_4da011b2ee9f2ee2cf80ed8122b73391"></script>
+    
+        <script src='//platform-api.sharethis.com/js/sharethis.js#property=58f8c7328c0d2a0011d496b0&amp;product=inline-share-buttons'
+                async='async'></script>
+    
+    <script src="https://www.google.com/jsapi"></script>
+    <script type="text/javascript">
+	google.load('visualization', '1', {packages: ['corechart'] , 'language': 'en' });
+    </script>
+    <!-- JS Junar -->
+    <script src="/static/core/scripts/models.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/dataTableModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/dataTableView.js"></script>
+    
+        <script src="/static/microsites/scripts/viewDataStream/embedDataStreamModel.js"></script>
+        <script src="/static/microsites/scripts/viewDataStream/embedDataStreamView.js"></script>
+    
+    <script src="/static/microsites/scripts/viewDataStream/changeDataStreamParametersModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/changeDataStreamParametersView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/googleSpreadsheetDataStreamModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/googleSpreadsheetDataStreamView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/dataStreamHitsModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/dataStreamHitsView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/viewDataStreamView.js"></script>
+    
+    <script src="/static/microsites/scripts/viewDataStream/customDataStreamModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/customDataStreamView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/customDataStreamsCollection.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/customDataStreamsView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/saveCustomDataStreamView.js"></script>
+    
+    <script src="/static/microsites/scripts/viewDataStream/whereConditionModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/whereConditionView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/whereClauseCollection.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/whereClauseView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/filterOperandModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/filterOperandView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/filterModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/filterView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/filterSidebarView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/quickFilterView.js"></script>
+    
+    <script src="/static/microsites/scripts/viewDataStream/sortExprModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/orderByClauseCollection.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/orderByClauseView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/sortModel.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/sortView.js"></script>
+    
+    
+    
+    <script src="/static/microsites/scripts/viewDataStream/extendDataTableView.js"></script>
+    <script src="/static/microsites/scripts/viewDataStream/advancedFilteringView.js"></script>
+    <!-- BRANDED CSS -->
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/static/microsites/styles/brandedFull.css" />
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/branded/css/viewDataStream.view/2351.css/" />
+    <link type="text/css"
+          rel="stylesheet"
+          media="screen"
+          href="/branded/newcss/viewDataStream.view/2351.css/" />
+    <!-- BRANDED JS -->
+    <script src="/branded/js/viewDataStream.view/2351.js/"></script>
+
+    </head>
+    <body class="detail_page">
+        
+    <div class="layout">
+        <div class="layoutInner clearfix hasStickyFooter">
+            
+                <!-- HEADER -->
+                
+<!--[if lt IE 11]>
+<div class="ieMsg">
+    <div class="w960 clearfix">
+        <p><strong>Warning:</strong>  Junar  runs correctly in Internet Explorer version 11 (or its replacement: Microsoft Edge) and it won't work properly in older versions of this browser.</p>
+    </div>
+</div>
+<![endif]-->
+<div class="brandingHeader">
+    
+<div class="headerAuto">
+    <div class="innerHeader w960 clearfix">
+        <a href="/" title="City of Palo Alto" class="logo"><img src="https://s3-us-west-1.amazonaws.com/2351/logo" alt="City of Palo Alto"/></a>
+        <form method="get" action="/search/" class="search clearfix" novalidate>
+            <input type="text" name="q" class="field" placeholder="Search for Data"/>
+            <input type="submit" value="Search" class="button" title="Search"/>
+        </form>
+    </div>
+</div>
+
+</div>
+
+            
+            
+            
+    
+    
+
+            <!-- CONTENT -->
+            <div class="content icons">
+                <div class="contentInner">
+                    
+    <div class="wrapper clearfix" id="detail-container">
+        <div class="wrapperInner">
+            <nav class="tabs border-box">
+                
+
+<ul class="icons icons">
+
+
+
+
+	
+	
+	
+
+	<li  >
+		<a class="icon info border-box sidebarIcon  " id="id_infoButton" rel="id_infoSidebar" title="VIEWDS-TABS-INFO" data-order="0">
+			
+				<i></i>
+			
+			<span>
+				
+					VIEWDS-TABS-INFO
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li  >
+		<a class="icon refresh border-box sidebarIcon  " id="id_refreshButton" rel="id_refreshSidebar" title="VIEWDS-TABS-REFRESH" data-order="1">
+			
+				<i></i>
+			
+			<span>
+				
+					VIEWDS-TABS-REFRESH
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li  style="display:none;" >
+		<a class="icon filter border-box sidebarIcon  " id="id_filterButton" rel="id_filterSidebar" title="VIEWDS-TABS-FILTER" data-order="2">
+			
+				<i></i>
+			
+			<span>
+				
+					VIEWDS-TABS-FILTER
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li  style="display:none;" >
+		<a class="icon sort border-box sidebarIcon  " id="id_sortButton" rel="id_sortSidebar" title="Sort" data-order="3">
+			
+				<i></i>
+			
+			<span>
+				
+					Sort
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li  style="display:none;" >
+		<a class="icon customviews border-box sidebarIcon  " id="id_customviewsButton" rel="id_customviewsSidebar" title="Custom views" data-order="4">
+			
+				<i></i>
+			
+			<span>
+				
+					Custom views
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li  >
+		<a class="icon embed border-box sidebarIcon  " id="id_embedButton" rel="id_embedSidebar" title="VIEWDS-TABS-EMBED" data-order="6">
+			
+				<i></i>
+			
+			<span>
+				
+					VIEWDS-TABS-EMBED
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li  >
+		<a class="icon notes border-box sidebarIcon  " id="id_notesButton" rel="id_notesSidebar" title="VIEWDS-TABS-NOTES" data-order="7">
+			
+				<i></i>
+			
+			<span>
+				
+					VIEWDS-TABS-NOTES
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li  >
+		<a class="icon api border-box sidebarIcon  " id="id_apiButton" rel="id_apiSidebar" title="VIEWDS-TABS-API" data-order="8">
+			
+				<i></i>
+			
+			<span>
+				
+					VIEWDS-TABS-API
+				
+			</span>
+		</a>
+
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+
+
+
+	
+	
+	
+
+	<li class="relative"  >
+		<a class="icon export border-box sidebarIcon  " id="id_exportButton" rel="id_exportSidebar" title="VIEWDS-TABS-EXPORT" data-order="9">
+			
+				<i></i>
+			
+			<span>
+				
+					VIEWDS-TABS-EXPORT
+				
+			</span>
+		</a>
+
+		
+			<ul class="tooltip border-box" style="display:none;" id="id_exportSidebar">
+				<li><a rel="nofollow" id="id_exportToCSVButton" rel="id_exportSidebar" href="/rest/datastreams/264650/data.csv">Export to CSV</a></li>
+				<li><a rel="nofollow" id="id_exportToXLSButton" rel="id_exportSidebar" href="/rest/datastreams/264650/data.xls?applyFormat=1" title="Export to XLS / XLSx">Export to XLS / XLSx</a></li>
+				<li><a rel="nofollow" id="id_exportToJSONButton" rel="id_exportSidebar" href="/rest/datastreams/264650/data.ajson" title="Export to JSON">Export to JSON</a></li>
+				<li><a rel="nofollow" id="id_exportToXMLButton" rel="id_exportSidebar" href="/rest/datastreams/264650/data.xml" title="Export to XML">Export to XML</a></li>
+				<li><a rel="nofollow" id="id_googleSpreadSheetButton" rel="id_exportSidebar">Use in Google Spreadsheet</a></li>
+			</ul>
+		
+	</li>
+
+	
+	
+	
+
+
+
+
+</ul>
+
+            </nav>
+            <div class="columns clearfix "
+                 id="id_columns">
+                <aside class="sidebar FL">
+                    
+
+
+<div class="box infoBox" id="id_infoSidebar">
+
+    <!-- Title -->
+    <header class="title clearfix">
+        <h1 class="FL">
+        
+            
+                Information
+            
+        
+            
+        
+            
+        
+            
+        
+            
+        
+            
+        
+            
+        
+            
+        
+            
+        
+            
+        
+        </h1>
+        <a class="FR close" title="Close" id="id_closeInfoButton">Close</a>
+    </header>
+    <div class="boxContent">
+
+        <!-- Permalink -->
+        <article class="permalink rowForm">
+            <i></i>
+            <header>
+                <h1>Permalink:</h1>
+                <input id="id_permalink" type="text" value="" class="share_url_input" readonly />
+            </header>
+        </article>
+
+        <!-- Last Modified / Update -->
+        <article class="lastUpdate">
+            <i></i>
+            <div id="id_lastModified">
+                <header>
+                    <h1>Last published:</h1>
+                </header>
+                <p>May 07, 2019, 10:22 AM</p>
+            </div>
+        </article>
+
+        <!-- Update frequency -->
+        
+        <article class="updateFrequency">
+            <i></i>
+            <header>
+                <h1>Update frequency</h1>
+            </header>
+            <p>Annually</p>
+        </article>
+        
+
+        <!-- Type -->
+        <article class="type">
+            <i></i>
+            <header>
+                <h1>Type</h1>
+            </header>
+            <p><i class="icon XLS">XLS</i></p>
+        </article>
+        
+        
+        
+        
+        
+        
+        <!-- Contact e-mail -->
+        <article class="contact">
+            <i></i>
+            <header>
+                <h1>Contact e-mail for this Dataset</h1>
+            </header>
+            <p><a href="mailto:Katie.Whitley@CityofPaloAlto.org">Katie.Whitley@CityofPaloAlto.org</a></p>
+        </article>
+        
+
+                 
+
+        
+        <!-- Data Collected From -->
+        <article class="dataCollectedFrom">
+            <i></i>
+            <header>
+                <h1>Data collected from:</h1>
+            </header>
+            <p class="clearfix">
+
+                
+                
+                    <a rel="nofollow" href="/datasets/189506-business-registry-2018.download/" id="id_downloadLink" class="icon FILE XLS" title="Download Data source">BRC_2018.xlsx</a>
+
+                
+                
+
+            </p>
+        </article>
+        
+
+        
+
+        
+        <!-- Tags -->
+        <article class="tags">
+            <i></i>
+            <header>
+                <h1>Tags</h1>
+            </header>
+            <ul class="list">
+                
+                
+            </ul>
+        </article>
+        
+
+        <!-- Visitors -->
+        <article class="visitors">
+            <i></i>
+            <header>
+                <h1>Visitors in the last 30 days:</h1>
+            </header>
+            <div id="id_datastreamHits"></div>
+        </article>
+
+    </div>
+</div>
+
+                    
+
+
+<div class="box apiBox" id="id_apiSidebar">
+	<header class="title clearfix">
+		<h1 class="FL">
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+				API / Developers
+			
+		
+			
+		
+		</h1>
+		<a class="FR close" title="Close" id="id_closeAPIButton">Close</a>
+	</header>
+	<div class="boxContent">
+
+		<!-- Request key -->
+		<article class="requestKey">
+			<header>
+				<h1>Get your API key <a href="/developers/" target="_blank" title="Get your API key">here</a>.</h1>
+			</header>
+		</article>
+
+		<!-- GUID -->
+		<article class="GUID rowForm">
+			<header>
+				<h1>GUID:</h1>
+				<input type="text" id="id_GUID" value="BUSIN-REGIS-2018" readonly />
+			</header>
+			<p>Use it to invoke this Data View through the API. Learn more in the <a href="https://junar.github.io/docs/en" target="_blank" title="Learn more in the documentation">documentation</a>.</p>
+		</article>
+
+		<!-- Examples -->
+		
+		<article class="examples">
+			<header>
+				<h1>API request examples:</h1>
+			</header>
+			<p>A normal invoke:</p>
+			<code>http://api.data.paloalto.gov/api/v2/datastreams/BUSIN-REGIS-2018/data.json/?auth_key=YOUR_API_KEY&amp;limit=50</code>
+			<p>Change the output format:</p>
+			<code>http://api.data.paloalto.gov/api/v2/datastreams/BUSIN-REGIS-2018/data.ajson/?auth_key=YOUR_API_KEY&amp;limit=50&amp;</code>
+			
+		</article>
+		
+
+		<!-- Need help -->
+		<article class="needHelp">
+			<header>
+				<h1>Need help?</h1>
+			</header>
+			<p><a href="mailto:support@junar.com" title="Send us an e-mail">Send us an e-mail</a>. We are always happy to help!</p>
+		</article>
+
+	</div>
+</div>
+
+                    
+                        
+
+
+<div class="box notesBox" id="id_notesSidebar" >
+	<header class="title clearfix">
+		<h1 class="FL">
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+				Notes
+			
+		
+			
+		
+			
+		
+		</h1>
+		<a class="FR close" title="Close" id="id_closeNotesButton">Close</a>
+	</header>
+	<div class="boxContent">
+		<article class="notes WYSIWYG">
+			<p class="MsoNormal">All data is self-reported. Any blank fields that appear in
+this report are under review and will be updated as appropriate.&nbsp;<o:p></o:p></p>
+		</article>
+	</div>
+</div>
+
+                    
+                    
+
+
+<div class="box itemsBox" id="id_filterSidebar">
+	<header class="title clearfix">
+		<h1 class="FL">
+		
+			
+		
+			
+		
+			
+				Filter data
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+		</h1>
+		<a class="FR close" title="Close" id="id_closeFiltersButton">Close</a>
+	</header>
+	<div class="boxContent activeFilters" id="id_activeFilters">
+
+		<!-- Active items -->
+		<article class="activeItems">
+
+			<header class="clearfix" style="display:none;">
+				<h1 class="FL">Active filters</h1>
+				<a title="Remove all" class="removeAll FR removeAllButton">Remove all</a>
+			</header>
+
+			<div class="itemsList activeFiltersList" style="display:none;"></div>
+
+		</article>
+
+		<!-- Add item -->
+		<article class="addItem"></article>
+
+	</div>
+</div>
+
+                    
+
+
+<div class="box itemsBox" id="id_sortSidebar">
+	<header class="title clearfix">
+		<h1 class="FL">
+		
+			
+		
+			
+		
+			
+		
+			
+				Sort
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+		</h1>
+		<a class="FR close" title="Close" id="id_closeSortsButton">Close</a>
+	</header>
+	<div class="boxContent" id="id_activeSorts">
+
+		<!-- Active Sorts -->
+		<article class="activeItems">
+
+			<header class="clearfix" style="display:none;">
+				<h1 class="FL">Ordered by:</h1>
+				<a title="Remove all" class="FR removeAll removeAllButton" id="id_removeAllSortsButton">Remove all</a>
+			</header>
+
+			<ul class="itemsList" id="id_activeSortsList" style="display:none;"></ul>
+
+			<p class="tip" style="display:none;">Drag and drop to arrange clauses.</p>
+
+		</article>
+
+		<!-- Add Item -->
+		<article class="addItem">
+
+			<header>
+				<h1>Add new clause</h1>
+			</header>
+
+			<div class="addForm">
+				
+				<fieldset>
+
+					<!-- Row -->
+					<div class="row clearfix">
+						<label for="">Column:</label>
+						<select id="id_sortsColumnsList" name="column"></select>
+					</div>
+
+					<!-- Row -->
+					<div class="row clearfix" id="id_sortsOrder" style="display:none;">
+						<label for="id_sortsOrderList">Order:</label>
+						<select id="id_sortsOrderList" name="modif">
+							<option value="" selected="selected">Select...</option>
+							<option value="A">Ascending</option>
+							<option value="D">Descending</option>
+						</select>
+					</div>
+
+				</fieldset>
+
+			</div>
+
+			<div class="buttons center">
+				<a id="id_addSortButton" class="button small alpha isDisabled" title="Add">Add</a>
+			</div>
+			
+		</article>
+
+	</div>
+</div>
+                    
+
+
+<div class="box customViewsBox" id="id_customviewsSidebar">
+    <header class="title clearfix">
+    	<h1 class="FL">
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+				Custom views
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+			
+		
+		</h1>
+        <a class="FR close" title="Close" id="id_closeCustomViewsButton">Close</a>
+    </header>
+    <div class="boxContent">
+        <ul id="id_customViewsList">
+        	<li class="loading">Loading. Please wait.</li>
+        </ul>
+    </div>
+</div>
+
+                </aside>
+                <section class="section">
+                    
+
+
+<div class="dataTable box" id="id_dataStreamContainer">
+
+	<!-- Header -->
+	<header class="border-box sharingEnabled">
+
+		
+		<div class="socialBox clearfix FR">
+			<div class="sharethis-inline-share-buttons"></div>
+		</div>
+		
+
+		<!-- Title and Description -->
+		<hgroup>
+
+			<h3 class="account-name">
+			
+			
+			<a href="/search/?category=Government&resource=ds" class="item first-term" title="Government">Government</a>
+			
+			</h3>
+
+			<h1 class="clearfix">
+				<strong class="FL">Business Registry : 2018</strong>
+				
+			</h1>
+			<h2>List of businesses registered in the Palo Alto Business Registry (BRC) between Jan 2018-Dec 2018.<span class="sep"> | </span> <a class="link" id="id_openNotesLink" rel="id_notesSidebar"><span class="viewMore">More information</span><span class="viewLess" style="display:none;">Hide information</span></a></h2>
+		</hgroup>
+
+	</header>
+
+	<!-- Data -->
+	<div class="data">
+
+		
+
+		<!-- Data Stream Result -->
+		<div id="id_datastreamResult"></div>
+
+	</div>
+
+</div>
+
+                </section>
+            </div>
+        </div>
+    </div>
+    
+    
+
+
+<script type="text/html" id="id_timestampTemplate">
+  <div id="id_lastUpdate">
+    <header>
+      <h1><%= gettext('VIEWDS-INFO-LASTUPDATE') %></h1>
+    </header>
+    <p><%= timestamp %></p>
+  </div>
+</script>
+
+
+
+<script type="text/html" id="id_quickFilterTemplate">
+  <header>
+    <h1>Filter by column  "<%= headerText %>".</h1>
+  </header>
+
+  <div class="addForm">
+
+    <fieldset>
+
+      <div id="id_quickFilterValues">
+
+        <div class="row clearfix">
+          <label for="operand_quickfilter">Values:</label>
+          <select name="operand_quickfilter" id="id_operandQuickFilter" disabled="disabled">
+            <option value="">Loading values...</option>
+          </select>
+        </div>
+
+      </div>
+
+    </fieldset>
+
+  </div>
+
+  <div class="buttons center">
+    <a id="id_addQuickFilterButton" class="button small alpha isDisabled" title="Add">Add</a>
+  </div>
+</script>
+
+
+
+<script type="text/html" id="id_filterTemplate">
+  <header>
+    <h1>Add new filter</h1>
+  </header>
+
+  <div class="addForm">
+
+    <div class="errorsBox" style="display:none;">
+      Validation error: All fields are mandatory.
+    </div>
+
+    <fieldset>
+
+      <!-- Column -->
+      <div class="row clearfix">
+        <label for="id_filtersColumnsList">Column:</label>
+        <select name="column" id="id_filtersColumnsList">
+          <option value="" selected="selected">Loading. Please wait.</option>
+        </select>
+      </div>
+
+      <!-- Operator -->
+      <div class="row clearfix" id="id_filtersOperation" style="display:none;">
+        <label for="id_filtersOperationList">Operation:</label>
+        <select name="operator" id="id_filtersOperationList"></select>
+      </div>
+
+      <!-- Operand -->
+      <div id="id_filtersOperand"></div>
+
+    </fieldset>
+
+  </div>
+
+  <div class="buttons center">
+    <a id="id_addFilterButton" class="button small alpha isDisabled" title="Add">Add</a>
+  </div>
+</script>
+
+
+<script type="text/html" id="id_operationTemplate">
+
+<option value="" selected="selected">Select...</option>
+
+<%
+    // Get allowed options regarding the type 
+    switch(type){
+      
+      case 'TEXT':
+      case 'LINK':
+%>
+
+<option value="0">Equal to</option>
+<option value="3">Not equal to</option>
+<option value="12">Unique value</option>
+<option value="4">Contains any</option>
+<option value="13">Contains all</option>
+<option value="9">Not contains all</option>
+<option value="8">Contained in a list</option>
+<option value="11">Not contained in a list</option>
+
+<%
+      break;
+
+      case 'NUMBER':
+%>
+
+<option value="0">Equal to</option>
+<option value="3">Not equal to</option>
+<option value="12">Unique value</option>
+<option value="1">Greater than</option>
+<option value="5">Greater or equal than</option>
+<option value="2">Smaller than</option>
+<option value="6">Smaller or equal than</option>
+<option value="7">Between</option>
+<option value="10">Not between</option>
+<option value="8">Contained in a list</option>
+<option value="11">Not contained in a list</option>
+
+<%
+      break;
+
+      case 'DATE':
+%>
+
+<option value="0">Equal to</option>
+<option value="3">Not equal to</option>
+<option value="12">Unique value</option>
+<option value="1">Greater than</option>
+<option value="5">Greater or equal than</option>
+<option value="2">Smaller than</option>
+<option value="6">Smaller or equal than</option>
+<option value="7">Between</option>
+<option value="10">Not between</option>
+
+<%
+      break;
+
+    }
+
+%>
+
+</script>
+
+
+
+<script type="text/html" id="id_sortExprTemplate">
+
+<%
+  var columnFieldValues = this.dataStream.get('columnFieldValues'),
+    columnId = column.split('column')[1];
+
+  switch(modif){
+
+    case 'A':
+      modif = gettext('VIEWDS-SORT-ASC-ORDER');
+    break;
+
+    case 'D':
+      modif = gettext('VIEWDS-SORT-DESC-ORDER');
+    break;
+
+  }
+%>
+
+  <!-- Item -->
+  <div class="item clearfix">
+    <a class="FR remove" title="<%=gettext('VIEWDS-ITEM-REMOVE')%>">x</a>
+    <span><i class="drag"></i> <strong><%= gettext('VIEWDS-COLUMN-TEXT') %> <%= columnFieldValues[columnId].headerText %>:</strong> <%= modif %></span>
+  </div>
+
+</script>
+
+
+
+
+
+
+
+<script type="text/html" id="id_customViewsListTemplate">
+
+  <%
+    var url = '/advanced_filtering/customDataView/'+id+'/'+slug;
+  %>
+
+  <a href="<%= url %>" target="_blank" title="<%- title %>">
+    <strong><%- title %></strong>
+    <span><%- jQuery('<span>' + description + '</span>').text() %></span>
+  </a>
+
+</script>
+
+
+
+
+
+
+
+<script type="text/template" id="id_filtersOperandTemplate">
+
+<%
+  switch(operator){
+    case '0': // =
+    case '3': //!=
+    case '1': // >
+    case '5': // >=
+    case '2': // <
+    case '6': // <=
+    case '4': // contains any
+    case '13': // contains all
+    case '9': // not contains all
+%>
+      <div class="row clearfix">
+        <label for="operand">Value:</label>
+        <input name="operand" id="operand" type="text" placeholder="Enter value"/>
+      </div>
+<%
+      break;
+
+    case '7': // between
+    case '10': // not between
+%>
+    <input name="operand" id="operand" type="hidden"/>
+    <div class="row clearfix">
+      <label for="id_newFilterValue1">Value 1:</label>
+      <input name="id_newFilterValue1" id="id_newFilterValue1" type="text" placeholder="Enter value"/>
+    </div>
+    <div class="row clearfix">
+      <label for="id_newFilterValue2">Value 2:</label>
+      <input name="id_newFilterValue2" id="id_newFilterValue2" type="text" placeholder="Enter value"/>
+    </div>
+<%
+      break;  
+
+    case '8': // in list
+    case '11': // not in list
+%>
+      <div class="row clearfix">
+        <label for="operand">Values:</label>
+        <textarea name="operand" id="operand" placeholder="Enter values" rows="" cols=""></textarea>
+        <p class="tip">Values must be comma separated.</p> 
+      </div>
+<%
+      break;  
+
+    case '12': // unique value
+%>  
+      <div class="row clearfix">
+        <label for="operand">Values:</label>
+        <select name="operand" id="operand" disabled="disabled">
+          <option value="">Loading values...</option>
+        </select>
+      </div>
+<%  
+      break;
+
+    default: 
+      break;
+  }
+%>
+
+</script>
+
+
+
+
+
+
+
+<script type="text/html" id="id_whereConditionTemplate">
+  
+<% 
+  
+  var columnFieldValues = this.dataStream.get('columnFieldValues'),
+    columnId = column.split('column')[1],
+    operatorText;
+
+  // Check if value is JSON
+  function isJSON(value){
+
+    try {
+      json = $.parseJSON(value);
+    } catch (e) {
+      json = null;
+    }
+
+    if(json){
+      value = json;
+    }
+
+    return value;   
+
+  }
+
+  // If is type DATE
+  switch(type){
+
+    case 'DATE':
+
+      var format = ( $('html').attr('lang').indexOf('es') != -1 ) ? 'dd/mm/yy' : 'mm/dd/yy';
+
+      switch(operator){
+
+        case '7': // between
+        case '10': // not between
+        case '8': // in list
+        case '11': // not in list
+
+          var theOperand = isJSON(operand);
+
+          if( _.isArray( theOperand ) ){      
+        
+            var operand = [],
+              dateFormat;
+
+            for(var i=0;i<theOperand.length;i++){
+              dateFormat = $.datepicker.parseDate( "@", theOperand[i] );
+              operand.push( $.datepicker.formatDate( format, dateFormat ) );
+            }
+
+          }         
+
+        break;
+
+        default:
+          var dateFormat = $.datepicker.parseDate( "@", operand );
+          operand = $.datepicker.formatDate( format, dateFormat );
+        break;
+
+      }
+      
+    break;
+
+  }
+
+  // Set Operator Name  
+  switch(operator){
+
+    case '0': // =
+      operatorText = "Equal to";
+    break;
+
+    case '3': //!=
+      operatorText = "Not equal to";
+    break;
+
+    case '1': // >
+      operatorText = "Greater than";
+    break;
+
+    case '5': // >=
+      operatorText = "Greater or equal than";
+    break;
+
+    case '2': // <
+      operatorText = "Smaller than";
+    break;
+
+    case '6': // <=
+      operatorText = "Smaller or equal than";
+    break;
+
+    case '4': // contains any
+      operatorText = "Contains any";
+    break;
+
+    case '13': // contains all
+      operatorText = "Contains all";
+    break;
+
+    case '9': // not contains all
+      operatorText = "Not contains all";
+    break;
+
+    case '7': // between
+      operatorText = "Between";
+    break;
+
+    case '10': // not between
+      operatorText = "Not between";
+    break;
+
+    case '8': // in list
+      operatorText = "Contained in a list";
+    break;
+    
+    case '11': // not in list
+      operatorText = "Not contained in a list";
+    break;
+
+    case '12': // unique value
+      operatorText = "Unique value";
+    break;
+
+  }
+
+  // Parse operand
+  switch(operator){
+
+    case '0': // =
+    case '3': //!=
+    case '1': // >
+    case '5': // >=
+    case '2': // <
+    case '6': // <=
+    case '4': // contains
+    case '9': // not contains
+    case '12': // unique value
+
+      operand = '\"' + _.escape(operand) + '\"';
+
+    break;
+
+    case '7': // between
+    case '10': // not between
+    case '8': // in list
+    case '11': // not in list
+
+      var theOperand = isJSON(operand);
+
+      if( _.isArray( theOperand ) ){      
+        
+        var html = '';
+
+        for(var i=0;i<theOperand.length;i++){
+          html += '<li>' + _.escape(theOperand[i]) + '</li>';
+        }
+
+        operand = '<ul>' + html + '</ul>';
+
+      }
+
+    break;
+
+  }
+
+%>
+
+<!-- Item -->
+<div class="item clearfix">
+  <a class="remove FR" title="<%= gettext('VIEWDS-ITEM-REMOVE') %>">x</a>
+  <div><strong><%= gettext('VIEWDS-COLUMN-TEXT') %> <%= columnFieldValues[columnId].headerText %>:</strong> <span><%= operatorText %></span> <%= operand %></div>
+</div>
+
+</script>
+
+                </div>
+            </div>
+            
+                <!-- FOOTER -->
+                
+<div class="brandingFooter">
+    
+</div>
+            
+            <div id="analytics_container" style="display:none;"></div>
+        </div>
+    </div>
+    <!-- MINI FOOTER JUNAR -->
+    
+        
+
+
+		<div class="miniFooterJunar">
+		    <div class="w960 clearfix">
+		    	<ul class="clearfix FL">
+		    		
+		    		<li><a href="/home/" title="Home">Home</a></li>
+		    		
+		    		<li><a href="/search/" title="Search">Search</a></li>
+
+                    
+                        <li><a href="/developers/" title="Developers">Developers</a></li>
+                    
+
+		    	</ul>
+		    	<p class="FR">
+		    		<a href="http://www.junar.com/" title="Junar" class="logoJunar" target="_blank">Powered by <strong>Junar</strong></a>
+		    		<!-- Open Data Link -->
+		    		<span>
+							
+								<a href="http://opendatacommons.org/licenses/pddl/" target="_blank">
+							  	<img alt="This material is Data" border="0" src="https://assets.okfn.org/images/ok_buttons/od_80x15_blue.png" />
+								</a>
+							
+						</span>
+					</p>
+		    </div>
+		</div>
+
+
+
+    
+
+        
+    
+
+<!-- Google Spreadsheet overlay -->
+
+
+<!-- POPUP - Overlay -->
+<div id="id_googleSpreadsheetsDatastreamContainer" class="ao-popup-overlay" style="display:none;">
+	
+<div class="inner clearfix">
+	<h4>Google Spreadsheets</h4>
+	<h5><strong>Add this Data View to your Google Spreadsheets!</strong></h5>
+	<p>Copy &amp; Paste the code below in a cell where you want to use this Data View.</p>
+	<form action="" onsubmit="return false" novalidate>
+		<table class="ao-dialogue">
+			<tr>
+				<td>
+                    <input
+                        id="id_googleSpreadsheetDataStreamInput"
+                        readonly="readonly"
+                        style="width: 400px;"
+                        value= "=ImportHtml(&quot;http://data.paloalto.gov/rest/datastreams/resource/251890/data.html&quot; ; &quot;table&quot; ; 1)"
+                    />
+				</td>
+			</tr>
+		</table>
+	</form>
+</div>
+
+</div>
+
+
+
+<!-- Embed overlay -->
+
+
+<!-- POPUP - Overlay -->
+<div id="id_embedContainer" class="ao-popup-overlay" style="display:none;">
+	
+<div class="embedPopup">
+	<div class="inner clearfix">
+		<div>
+			<h4>
+			
+				
+			
+				
+			
+				
+			
+				
+			
+				
+			
+				
+			
+				
+					Embed
+				
+			
+				
+			
+				
+			
+				
+			
+			</h4>
+			<h5><strong>Add this Data View everywhere.</strong></h5>
+			<p>Copy &amp; paste the code below anywhere you want to show this Data View..</p>
+
+			<div class="form clearfix">
+				<form action="" onsubmit="return false" novalidate>
+					<table class="ao-dialogue">
+						<tr>
+							<td>
+								<textarea id="id_embedCode" cols="" rows="" readonly="readonly"></textarea>
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<label for="id_embedWidth">Width:</label>
+								<input id="id_embedWidth" name="id_embedWidth" type="text" size="3" value=""/>
+								<label for="id_embedHeight">Height:</label>
+								<input id="id_embedHeight" name="id_embedHeight" type="text" size="3" value=""/>
+								<label for="id_embedHeaders">Freeze</label>
+								<input id="id_embedHeaders" name="embedHeaders" type="text" size="3" value=""/>
+								<label for="id_embedHeaders">Rows</label>
+							</td>
+						</tr>
+					</table>
+				</form>
+			</div>
+		</div>
+	</div>
+</div>
+
+</div>  
+
+
+
+<!-- Parameters overlay -->
+
+
+
+
+<!-- POPUP - Overlay -->
+<div id="id_paramContainer" class="ao-popup-overlay" style="display:none;">
+	
+    <div class="argumentsOverlay">
+        <div class="inner clearfix">
+            <div>
+                <h4>Edit Arguments</h4>
+
+                <p class="info">Change the values of the arguments in order to interact with the different views of the data:</p>
+                
+                <div class="form clearfix">
+                    <form action="" onsubmit="return false" autocomplete="off" novalidate>
+                        
+                    </form>
+                </div>
+                
+                <div class="buttons center">
+                <a id="id_paramCancelButton" class="cancelLink button" title="Cancel">Cancel</a>
+                <a id="id_paramAcceptButton" class="button primary" title="Done"><span>Done</span></a> 
+                </div>
+                
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- Save Custom View overlay -->
+
+
+<!-- POPUP - Overlay -->
+<div id="id_saveCustomDataStreamContainer" class="ao-popup-overlay" style="display:none;">
+	
+	<div class="inner clearfix">
+		<h4>Save custom view <span class="subtitle"> Fields marked with <span class='ast'>*</span> are mandatory. </span></h4>
+		<div class="form clearfix">
+			<fieldset class="border-box">
+				<div class="row clearfix">
+					<label for="id_customViewTitle">Title</label>
+					<span class="ast">*</span>
+					<input type="text" name="title" id="id_customViewTitle" placeholder="Enter title" autocomplete="off"/>
+				</div>
+				<div class="row clearfix">
+					<label for="id_customViewDescription">Description</label>
+					<span class="ast">*</span>
+					<input type="text" name="description" id="id_customViewDescription" placeholder="Enter description" autocomplete="off"/>
+				</div>
+				<div class="row notes clearfix">
+					<label for="id_customViewNotes">Notes</label>
+					<textarea rows="" cols="" name="notes" id="id_customViewNotes" placeholder="Enter notes" autocomplete="off" class="border-box"></textarea>
+				</div>
+			</fieldset>
+			<div class="buttons center">
+				<a id="id_customViewCancelButton" title="Cancel" class="button small">Cancel</a>
+				<a id="id_customViewSaveButton" title="Save" class="button primary small">Save</a>
+			</div>
+		</div>
+	</div>
+
+</div>  
+
+
+        <!-- Overlay Mask -->
+        <div id="id_overlayMask" class="overlayMask"></div>
+        
+            <div class="ajaxLoadingOverlay" id="ajax_loading_overlay">
+                <p>Loading. Please wait.</p>
+            </div>
+        
+        <script type="text/javascript">
+  Configuration = {};
+  Configuration.baseUri = "microsites";
+  Configuration.language = "en";
+  Configuration.timezone = "US/Pacific";
+  Configuration.APPLICATION_DETAILS = {}
+  Configuration.APPLICATION_DETAILS.name = "Junar";
+  Configuration.APPLICATION_DETAILS.website = "https://www.junar.com";
+  Configuration.mapStylesDefault = {"marker": {"icon": "https://maps.gstatic.com/mapfiles/ms2/micons/red-pushpin.png"}, "lineStyle": {"strokeColor": "#00FFaa", "strokeOpacity": 1.0, "strokeWeight": 2, "fillColor": "#FF0000", "fillOpacity": 0.01}, "polyStyle": {"strokeColor": "#FF0000", "strokeOpacity": 1.0, "strokeWeight": 3, "fillColor": "#FF0000", "fillOpacity": 0.35}};
+  Configuration.geomapStylesDefault = {"geoMapColorMin": "#eee5db", "geoMapColorMiddle": "#88c181", "geoMapColorMax": "#109618", "geoMapColorBackground": "#ffffff", "geoMapColorDataless": "#f5f5f5", "geoMapColorDefault": "#267114"};
+  Configuration.chartStylesDefault = ["#3366CC", "#DC3912", "#FF9900", "#109618", "#990099", "#3B3EAC", "#0099C6", "#DD4477", "#66AA00", "#B82E2E", "#316395", "#994499", "#22AA99", "#AAAA11", "#6633CC", "#E67300", "#8B0707", "#329262", "#5574A6", "#3B3EAC"];
+  Configuration.treemapStylesDefault = {"treemapColorMin": "#eee5db", "treemapColorMiddle": "#88c181", "treemapColorMax": "#109618", "treemapColorFont": "#000", "treemapColorHeader": "#6c9c8a"};
+
+  // Set timezone
+  moment.tz.setDefault(Configuration.timezone);
+  moment.locale(Configuration.language);
+
+  var static_url = '/static/pwd'.replace('pwd', '')
+        </script>
+        
+    <script type="text/javascript">
+		/* <![CDATA[ */
+
+	
+	    
+
+		csrfmiddlewaretoken = 'redacted';
+
+		
+			var authManager = new AuthManager({
+				id: null
+				, nick: ""
+				, roles: []
+				, privileges: []
+				, isAuthenticated: false
+			});
+		
+
+		var User    = new Object();
+		User.id     = "";
+		User.nick   = "";
+		User.roles  = [];
+
+		function hasRole(pRole){
+			return (User.roles.indexOf(pRole) > -1);
+		}
+
+		Configuration.showLastUpdate = true;
+		
+		Configuration.embedPoweredBy = ["https://www.junar.com","Junar"];
+		
+
+
+		/* ]]> */
+    </script>
+    
+    
+    
+    <script type="text/javascript">
+$(document).ready(function(){
+
+	var DataStreamModel = {
+		id: "264650",
+		datastream_id: "251890",
+		revision_id: "264650",
+		datastream_revision_id: "264650", // Este se necesita para el data table en viewDataStream y viewVisualization
+		title: "Business Registry : 2018",
+		description: "List of businesses registered in the Palo Alto Business Registry (BRC) between Jan 2018\u002DDec 2018.",
+		guid: "BUSIN-REGIS-2018",
+		//type: "",
+		
+		permaLink: "http://data.paloalto.gov/dataviews/251890/business-registry-2018/",
+		embedUrl: "http://data.paloalto.gov/dataviews/embed/BUSIN-REGIS-2018/?header_row=0&fixed_column=0" ,
+		createdAt: "2019-05-07T10:10:44-07:00",
+		filter: "",
+		exportCSVURL: "/rest/datastreams/264650/data.csv",
+		exportXLSURL: "/rest/datastreams/264650/data.xls",
+		exportJSONURL: "/rest/datastreams/264650/data.ajson",
+		exportXMLURL: "/rest/datastreams/264650/data.xml",
+		exportFLEXURL: "/rest/datastreams/264650/data.flex",
+		cellMinWidth: "150px",
+		collect_type: "0",
+		impl_type: "4",
+	}
+
+	
+
+	DataStreamModel['columnFieldValues'] = null;
+	DataStreamModel['advancedFilters'] = null;
+	DataStreamModel['customview_id'] = "";
+
+	
+
+	DataStreamModel['quickFilters'] = {};
+
+	
+		
+	
+		
+	
+		
+	
+		
+	
+		
+	
+		
+	
+		
+	
+		
+	
+		
+	
+		
+	
+
+	var DataStreamView = new viewDataStreamView({
+		model: new dataStream( DataStreamModel ),
+        retryConfig: {"retryLimit": 10, "retryDelay": 10000},
+	});
+
+});
+    </script>
+
+
+        
+    <script type="text/javascript">
+  var _gaq = _gaq || [];
+  if (tracking_id == undefined) {
+	  var tracking_id = 'UA-15500152-1'
+  }
+
+  _gaq.push(['_setAccount', tracking_id]);
+  _gaq.push(['_trackPageview']);
+
+  (function() {
+	var ga = document.createElement('script'); ga.type = 'text/javascript'; ga.async = true;
+	ga.src = ('https:' == document.location.protocol ? 'https://ssl' : 'http://www') + '.google-analytics.com/ga.js';
+	var s = document.getElementsByTagName('script')[0]; s.parentNode.insertBefore(ga, s);
+  })();
+
+    </script>
+    
+
+    </body>
+</html>

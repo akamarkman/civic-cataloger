@@ -7,7 +7,7 @@
 type Row = Record<string, unknown>;
 export type Query = (text: string, params?: unknown[]) => Promise<Row[]>;
 
-const SCHEMA = `
+export const SCHEMA = `
 create table if not exists datasets (
   city text not null,
   source_id text not null,
@@ -60,6 +60,15 @@ create table if not exists harvest_state (
   done boolean not null default false,
   updated_at timestamptz not null default now()
 );
+-- One-time move (2026-12-13): "palo-alto" was the ArcGIS map data before the city's Junar
+-- portal took that name. Moves earlier ArcGIS records to "palo-alto-gis"; a no-op afterwards.
+delete from harvest_state where city = 'palo-alto' and exists (select 1 from datasets where city = 'palo-alto' and platform = 'arcgis');
+update entries set city = 'palo-alto-gis' where city = 'palo-alto' and source_id in (select source_id from datasets where city = 'palo-alto' and platform = 'arcgis');
+update profiles set city = 'palo-alto-gis' where city = 'palo-alto' and source_id in (select source_id from datasets where city = 'palo-alto' and platform = 'arcgis');
+update entry_history set city = 'palo-alto-gis' where city = 'palo-alto' and source_id in (select source_id from datasets where city = 'palo-alto' and platform = 'arcgis');
+update links set city_a = 'palo-alto-gis' where city_a = 'palo-alto' and id_a in (select source_id from datasets where city = 'palo-alto' and platform = 'arcgis');
+update links set city_b = 'palo-alto-gis' where city_b = 'palo-alto' and id_b in (select source_id from datasets where city = 'palo-alto' and platform = 'arcgis');
+update datasets set city = 'palo-alto-gis' where city = 'palo-alto' and platform = 'arcgis';
 `;
 
 declare global {
