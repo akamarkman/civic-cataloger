@@ -1,0 +1,98 @@
+/**
+ * The catalog database. Hosted Postgres (Neon) when DATABASE_URL is set, which is how it
+ * runs on Vercel; otherwise an in-process Postgres (PGlite) stored under .data/, so the
+ * server runs locally with no setup. Both speak the same SQL.
+ */
+
+type Row = Record<string, unknown>;
+export type Query = (text: string, params?: unknown[]) => Promise<Row[]>;
+
+const SCHEMA = `
+create table if not exists datasets (
+  city text not null,
+  source_id text not null,
+  platform text not null,
+  title text not null,
+  meta jsonb not null,
+  raw jsonb,
+  harvested_at timestamptz not null default now(),
+  primary key (city, source_id)
+);
+create table if not exists profiles (
+  city text not null,
+  source_id text not null,
+  profile jsonb not null,
+  flags jsonb not null,
+  profiled_at timestamptz not null default now(),
+  primary key (city, source_id)
+);
+create table if not exists entries (
+  city text not null,
+  source_id text not null,
+  fields jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (city, source_id)
+);
+create table if not exists entry_history (
+  id serial primary key,
+  city text not null,
+  source_id text not null,
+  fields jsonb not null,
+  written_at timestamptz not null default now()
+);
+create table if not exists links (
+  id serial primary key,
+  city_a text not null,
+  id_a text not null,
+  city_b text not null,
+  id_b text not null,
+  join_key text not null,
+  note text,
+  provenance text not null default 'ai_inferred',
+  created_at timestamptz not null default now(),
+  unique (city_a, id_a, city_b, id_b, join_key)
+);
+create table if not exists harvest_state (
+  city text primary key,
+  next_offset integer,
+  total integer,
+  harvested integer not null default 0,
+  done boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+`;
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __civicCatalogDb: Promise<Query> | undefined;
+}
+
+async function connect(): Promise<Query> {
+  const url = process.env.DATABASE_URL;
+  let query: Query;
+  if (url) {
+    const { neon } = await import("@neondatabase/serverless");
+    const sql = neon(url);
+    query = async (text, params = []) => (await sql.query(text, params)) as Row[];
+    for (const statement of SCHEMA.split(";").map((s) => s.trim()).filter(Boolean)) {
+      await query(statement);
+    }
+  } else {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const dir = process.env.PGLITE_DIR ?? ".data/pglite";
+    const db = dir === "memory" ? new PGlite() : new PGlite(dir);
+    await db.exec(SCHEMA);
+    query = async (text, params = []) => (await db.query<Row>(text, params)).rows;
+  }
+  return query;
+}
+
+export function db(): Promise<Query> {
+  if (!globalThis.__civicCatalogDb) {
+    globalThis.__civicCatalogDb = connect().catch((error) => {
+      globalThis.__civicCatalogDb = undefined;
+      throw error;
+    });
+  }
+  return globalThis.__civicCatalogDb;
+}
