@@ -68,7 +68,7 @@ declare global {
 }
 
 async function connect(): Promise<Query> {
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   let query: Query;
   if (url) {
     const { neon } = await import("@neondatabase/serverless");
@@ -79,7 +79,9 @@ async function connect(): Promise<Query> {
     }
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
-    const dir = process.env.PGLITE_DIR ?? ".data/pglite";
+    // On Vercel without a hosted database only /tmp is writable, and it is wiped between
+    // cold starts: the server still works, but the catalog does not persist.
+    const dir = process.env.PGLITE_DIR ?? (process.env.VERCEL ? "/tmp/pglite" : ".data/pglite");
     if (dir !== "memory") {
       const { mkdirSync } = await import("node:fs");
       const { dirname } = await import("node:path");
@@ -90,6 +92,12 @@ async function connect(): Promise<Query> {
     query = async (text, params = []) => (await db.query<Row>(text, params)).rows;
   }
   return query;
+}
+
+/** "hosted" when the catalog persists in Postgres, "temporary" when it lives in a wiped /tmp. */
+export function storageKind(): "hosted" | "local" | "temporary" {
+  if (process.env.DATABASE_URL || process.env.POSTGRES_URL) return "hosted";
+  return process.env.VERCEL ? "temporary" : "local";
 }
 
 export function db(): Promise<Query> {
