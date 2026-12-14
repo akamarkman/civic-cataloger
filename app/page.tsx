@@ -10,7 +10,7 @@ interface Item {
 }
 interface Status { datasets: number; cataloged: number; profiled: number; flagged: number; missingDescription: number; flagCounts: Record<string, number>; links: number }
 interface Source { source: string; label: string; platform: string; homepage: string }
-interface City { key: string; name: string; sources: Source[]; status: Status }
+interface City { key: string; name: string; kind: "city" | "county" | "region"; sources: Source[]; counts: { datasets: number; cataloged: number } }
 
 const FLAGS: Record<string, { label: string; meaning: string }> = {
   stale: { label: "Out of date", meaning: "Not updated for over twice its stated schedule, or for over a year with no schedule." },
@@ -26,9 +26,11 @@ const EXAMPLES: Record<string, string[]> = {
   "palo-alto": ["Where are road problem reports concentrated in Palo Alto?", "Which Palo Alto streets have the oldest pavement?"],
   "san-francisco": ["Which street tree species are most common in San Francisco?", "What are the most common 311 requests this month?"],
   "san-jose": ["What does San Jose publish about pavement condition?", "What does San Jose publish about its budget?"],
+  "oakland": ["What does Oakland publish about crime and police calls?", "Which Oakland datasets cover street paving?"],
 };
 
 const PAGE = 60;
+const FEATURED = ["palo-alto", "san-francisco", "san-jose", "oakland"];
 
 /** DataSF descriptions often open with update notices before "A. SUMMARY"; show the summary. */
 function cleanDescription(text: string | null): string | null {
@@ -64,7 +66,7 @@ export default function CatalogPage() {
       setCities(all.cities ?? []); setItems(one.items ?? []); setStatus(one.status ?? null);
     };
     load();
-    const timer = setInterval(load, 3000);
+    const timer = setInterval(load, 5000);
     return () => { live = false; clearInterval(timer); };
   }, [city]);
 
@@ -103,16 +105,27 @@ export default function CatalogPage() {
     <main style={{ maxWidth: 1000, margin: "0 auto", padding: "32px 20px" }}>
       <h1 style={{ fontSize: 34, margin: 0 }}>Civic Cataloger</h1>
       <p style={{ marginTop: 6, color: "#444", maxWidth: 720 }}>
-        A card catalog for city open data. Cities publish hundreds of datasets, many with cryptic names and no description.
+        A card catalog for the open data of San Francisco Bay Area cities and counties. They publish thousands of datasets, many with cryptic names and no description.
         Connect an AI assistant below and it can search them all in plain words; when it works out what a dataset contains, it writes that down here for the next person.
       </p>
       <Connect />
-      <nav style={{ display: "flex", gap: 8, margin: "20px 0 8px", flexWrap: "wrap" }}>
-        {cities.map((c) => (
+      <nav style={{ display: "flex", gap: 8, margin: "20px 0 8px", flexWrap: "wrap", alignItems: "center" }}>
+        {FEATURED.map((k) => cities.find((c) => c.key === k)).filter((c): c is City => Boolean(c)).map((c) => (
           <button key={c.key} onClick={() => setCity(c.key)} style={{ ...button(c.key === city), fontSize: 15, padding: "8px 14px" }}>
-            {c.name} <small>({c.status.datasets})</small>
+            {c.name.replace(/, CA$/, "")} <small>({c.counts.datasets})</small>
           </button>
         ))}
+        <select value={FEATURED.includes(city) ? "" : city} onChange={(e) => e.target.value && setCity(e.target.value)}
+          style={{ padding: "8px 8px", border: "1px solid #333", fontFamily: "inherit", fontSize: 15, background: FEATURED.includes(city) ? "#fff" : "#333", color: FEATURED.includes(city) ? "#333" : "#fff" }}>
+          <option value="">{cities.length ? `All ${cities.length} Bay Area places...` : "Loading..."}</option>
+          {(["city", "county", "region"] as const).map((kind) => (
+            <optgroup key={kind} label={kind === "city" ? "Cities" : kind === "county" ? "Counties" : "Region"}>
+              {cities.filter((c) => c.kind === kind).sort((a, b) => a.name.localeCompare(b.name)).map((c) => (
+                <option key={c.key} value={c.key}>{c.name.replace(/, CA$/, "")} ({c.counts.datasets.toLocaleString()} saved)</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
       </nav>
       {current && (
         <p style={{ fontSize: 13, color: "#555", margin: "0 0 12px" }}>
@@ -166,7 +179,7 @@ export default function CatalogPage() {
       <p style={{ fontSize: 13, color: "#555", margin: "0 0 4px" }}>
         {visible.length === items.length ? `${items.length} ${items.length === 1 ? "dataset" : "datasets"}` : `${visible.length} of ${items.length} datasets`}. Click one to see its full record.
       </p>
-      {items.length === 0 && <p>Nothing has been collected for this city yet.</p>}
+      {items.length === 0 && status && <p>Nothing has been collected for this place yet. An assistant can still search its portal live.</p>}
       {items.length > 0 && visible.length === 0 && <p>No datasets match. Try a broader word, or clear the filters.</p>}
       <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {visible.slice(0, shown).map((i) => {

@@ -11,6 +11,7 @@ export interface Portal {
   place: string;
   /** Plain label for this source within its city, e.g. "City map layers". */
   sourceLabel: string;
+  kind: "city" | "county" | "region";
   platform: Platform;
   /** Human-facing home of the portal. */
   homepage: string;

@@ -7,6 +7,7 @@ import {
   getRecord,
   harvest,
   listPlace,
+  countsByPlace,
   placeStatus,
   profile,
   rawRecord,
@@ -16,12 +17,12 @@ import {
 } from "./catalog";
 import { db } from "./db";
 import { toDcat, toMarcCollection, toMarkdown } from "./export";
-import { PLACES, PORTALS, cityNames, getPortal, sourceName, sourcesFor } from "./portals";
+import { PLACES, PORTALS, getPortal, sourceName, sourcesFor } from "./portals";
 import { cleanDescription, queryWords, relatedWords, searchSaved, shorten } from "./search";
 
-const INTRO = `Civic Cataloger gives you one set of tools over city open-data portals that run on different platforms (Socrata, CKAN, ArcGIS, Junar), plus a permanent catalog that AI sessions write as they work.
+const INTRO = `Civic Cataloger gives you one set of tools over the open-data portals of San Francisco Bay Area cities and counties, which run on different platforms (Socrata, CKAN, ArcGIS, Junar), plus a permanent catalog that AI sessions write as they work.
 
-Cities: ${PLACES.map((p) => `${p.key} (${p.sources.map((s) => s.sourceLabel.toLowerCase()).join(" and ")})`).join(", ")}. Pass the city name; a city with several sources is searched across all of them.`;
+Places: cities (${PLACES.filter((p) => p.kind === "city").map((p) => p.key).join(", ")}); counties (${PLACES.filter((p) => p.kind === "county").map((p) => p.key).join(", ")}); and the region (bay-area: MTC/ABAG). Pass the place's key; a place with several sources (such as a city portal plus map layers) is searched across all of them. list_portals shows each place's sources and how much is saved.`;
 
 const READ_STEPS = `How to work:
 1. New to a city? Start with city_overview: what it publishes, by topic, how well documented it is, and example questions.
@@ -43,6 +44,10 @@ export function serverInstructions(canWrite: boolean): string {
 ${ANSWER_RULES}`;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`No answer within ${ms / 1000} seconds`)), ms))]);
+}
+
 function text(value: unknown) {
   return { content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 1) }] };
 }
@@ -53,7 +58,7 @@ function failure(error: unknown) {
 
 const city = z
   .string()
-  .describe(`City: ${PLACES.map((p) => p.key).join(", ")}. palo-alto covers both its sources; to name one, use palo-alto-portal or palo-alto-gis.`);
+  .describe("City, county or region key, e.g. palo-alto, oakland, san-mateo-county, bay-area (list_portals has them all). A place with several sources covers all of them.");
 const EXAMPLE_QUESTIONS: Record<string, string[]> = {
   "palo-alto": [
     "Where are road problem reports concentrated in Palo Alto?",
@@ -114,7 +119,13 @@ async function cityOverview(key: string) {
       .slice(0, 8)
       .map((i) => ({ city: i.city, sourceId: i.sourceId, title: i.suggestedTitle ?? i.title, summary: shorten(i.summary, 200) })),
     recentlyUpdated: recent.map((i) => ({ city: i.city, sourceId: i.sourceId, title: i.title, dataUpdatedAt: i.dataUpdatedAt })),
-    exampleQuestions: place ? EXAMPLE_QUESTIONS[place.key] ?? [] : [],
+    exampleQuestions: place && EXAMPLE_QUESTIONS[place.key]
+      ? EXAMPLE_QUESTIONS[place.key]
+      : [...topics.entries()]
+          .filter(([t]) => !/map layers|uncategorized|general|other/i.test(t))
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([t]) => `What does ${place?.name ?? key} publish about ${t.toLowerCase()}?`),
     note:
       items.length === 0
         ? "Nothing has been saved for this city yet, so topics are unknown. search_datasets still searches the city's portal live."
@@ -145,16 +156,15 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
     },
     async () => {
       try {
-        const cities = [];
-        for (const place of PLACES) {
-          cities.push({
-            city: place.key,
-            name: place.name,
-            sources: place.sources.map((p) => ({ source: sourceName(p.city), label: p.sourceLabel, platform: p.platform, homepage: p.homepage, notes: p.notes ?? null })),
-            catalog: await placeStatus(place.key),
-          });
-        }
-        return text({ canWriteCatalog: options.canWrite, cities, acceptedCityNames: cityNames() });
+        const counts = await countsByPlace();
+        const cities = PLACES.map((place) => ({
+          city: place.key,
+          name: place.name,
+          kind: place.kind,
+          sources: place.sources.map((p) => ({ source: sourceName(p.city), label: p.sourceLabel, platform: p.platform, homepage: p.homepage })),
+          saved: counts[place.key],
+        }));
+        return text({ canWriteCatalog: options.canWrite, cities, note: "city_overview gives one place's topics, quality and example questions." });
       } catch (e) {
         return failure(e);
       }
@@ -196,7 +206,9 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
       try {
         const portals = only ? sourcesFor(only) : PORTALS;
         const sources = portals.map((p) => p.city);
-        const live = await Promise.allSettled(portals.map((p) => adapterFor(p.platform).search(p, query, limit)));
+        // Across every place, take a few live results from each portal and give slow ones 12 seconds.
+        const perPortal = only ? limit : Math.min(limit, 3);
+        const live = await Promise.allSettled(portals.map((p) => withTimeout(adapterFor(p.platform).search(p, query, perPortal), 12000)));
         const errors = live.flatMap((r, i) => (r.status === "rejected" ? [{ city: portals[i].city, error: (r.reason as Error).message }] : []));
         const liveMatches = live.flatMap((r) =>
           r.status === "fulfilled"
@@ -210,7 +222,7 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
               }))
             : [],
         );
-        let saved = await searchSaved(sources, queryWords(query), limit);
+        let saved = await searchSaved(sources, queryWords(query), only ? limit : Math.max(limit, 15));
         let relatedTried: string[] = [];
         if (!liveMatches.length && !saved.length) {
           relatedTried = relatedWords(query);
@@ -345,10 +357,12 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     },
     async ({ city: c }) => {
       try {
-        if (c) return text(await placeStatus(c));
-        const all = [];
-        for (const place of PLACES) all.push(await placeStatus(place.key));
-        return text({ cities: all, flagMeanings: FLAG_MEANINGS });
+        if (c) return text({ ...(await placeStatus(c)), flagMeanings: FLAG_MEANINGS });
+        const counts = await countsByPlace();
+        return text({
+          places: PLACES.map((p) => ({ city: p.key, name: p.name, ...counts[p.key] })),
+          note: "Pass a city for its flags and quality detail.",
+        });
       } catch (e) {
         return failure(e);
       }
@@ -567,7 +581,7 @@ function userPrompt(body: string) {
   return { messages: [{ role: "user" as const, content: { type: "text" as const, text: body } }] };
 }
 
-const cityArg = z.string().optional().describe(`City: ${PLACES.map((p) => p.key).join(", ")}. Leave empty for all.`);
+const cityArg = z.string().optional().describe("City, county or region, e.g. palo-alto, oakland, san-mateo-county. Leave empty for the whole Bay Area.");
 
 /** Ready-made starting points; assistants such as Claude list these for the user to pick. */
 function registerPrompts(server: McpServer, options: { canWrite: boolean }) {
@@ -580,7 +594,7 @@ function registerPrompts(server: McpServer, options: { canWrite: boolean }) {
     },
     ({ city: c }) =>
       userPrompt(
-        `I'm new to Civic Cataloger. Call city_overview for ${c ? `"${c}"` : `each city (${PLACES.map((p) => p.key).join(", ")})`}. Then tell me in plain language: what kinds of data the city publishes and through which portals, which parts are well documented and which are missing descriptions or flagged, and five specific questions I could ask that the data can actually answer. Keep it short and link each portal.`,
+        `I'm new to Civic Cataloger. ${c ? `Call city_overview for "${c}".` : "Call list_portals to see the Bay Area places covered, then city_overview for the three with the most saved datasets."} Then tell me in plain language: what kinds of data the city publishes and through which portals, which parts are well documented and which are missing descriptions or flagged, and five specific questions I could ask that the data can actually answer. Keep it short and link each portal.`,
       ),
   );
 
@@ -619,7 +633,7 @@ Work this way: search_datasets to find candidates (try the city's likely wording
     {
       title: "Catalog a batch of datasets",
       description: "Works through uncataloged datasets in a city, writing a summary, column definitions and subjects for each.",
-      argsSchema: z.object({ city: z.string().describe(`City: ${PLACES.map((p) => p.key).join(", ")}.`), count: z.string().optional().describe("How many datasets; default 10.") }),
+      argsSchema: z.object({ city: z.string().describe("City, county or region key, e.g. palo-alto, oakland, san-mateo-county."), count: z.string().optional().describe("How many datasets; default 10.") }),
     },
     ({ city: c, count }) =>
       userPrompt(

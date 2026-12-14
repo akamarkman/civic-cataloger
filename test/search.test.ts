@@ -54,7 +54,7 @@ test("palo-alto means both of its sources; a source name means only that one", (
   expect(portals.sourcesFor("palo-alto-portal").map((p) => p.city)).toEqual(["palo-alto"]);
   expect(portals.sourcesFor("palo-alto-gis").map((p) => p.city)).toEqual(["palo-alto-gis"]);
   expect(portals.sourcesFor("SF").map((p) => p.city)).toEqual(["san-francisco"]);
-  expect(() => portals.sourcesFor("oakland")).toThrow(/Use one of: palo-alto, san-francisco, san-jose/);
+  expect(() => portals.sourcesFor("atlantis")).toThrow(/Use one of: palo-alto, san-francisco, san-jose/);
 });
 
 test("a dataset id under a two-source city goes to the source that holds it", async () => {
@@ -75,4 +75,15 @@ test("portal boilerplate is stripped from city descriptions", () => {
   expect(search.cleanDescription(sf)).toBe("A list of street trees.");
   expect(search.cleanDescription("Dataset Update (July 31, 2025): new system.\n\nStreet tree removal notices.")).toBe("Street tree removal notices.");
   expect(search.cleanDescription("Plain description.")).toBe("Plain description.");
+});
+
+test("every Bay Area source has a unique key, and two-source places get a -portal name for their main portal", () => {
+  const keys = portals.PORTALS.map((p) => p.city);
+  expect(new Set(keys).size).toBe(keys.length);
+  expect(portals.PLACES.length).toBeGreaterThan(30);
+  expect(portals.sourcesFor("berkeley").map((p) => p.platform)).toEqual(["socrata", "arcgis"]);
+  expect(portals.sourcesFor("berkeley-portal").map((p) => p.city)).toEqual(["berkeley"]);
+  expect(portals.sourcesFor("San Mateo County").map((p) => p.city)).toEqual(["san-mateo-county", "san-mateo-county-gis"]);
+  expect(portals.sourceName("marin-county")).toBe("marin-county-portal");
+  expect(portals.sourceName("oakland")).toBe("oakland");
 });

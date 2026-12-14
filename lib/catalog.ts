@@ -1,6 +1,6 @@
 import { adapterFor } from "./adapters";
 import { db } from "./db";
-import { getPortal, sourceName, sourcesFor } from "./portals";
+import { PLACES, getPortal, sourceName, sourcesFor } from "./portals";
 import { type Flag, type Profile, metadataFlags, profileDataset, titleKey } from "./quality";
 import type { DatasetMeta, FetchedDataset } from "./types";
 
@@ -363,4 +363,33 @@ export async function resolveSource(key: string, sourceId: string): Promise<stri
   const junarShape = /^(dataviews|datasets)-\d+$/.test(sourceId);
   const byShape = sources.find((p) => (p.platform === "junar") === junarShape);
   return (byShape ?? sources[0]).city;
+}
+
+/**
+ * Dataset, cataloged and checked counts for every city in one query; cheap enough to show
+ * all cities at once. placeStatus has the full picture for one city.
+ */
+export async function countsByPlace(): Promise<Record<string, { datasets: number; cataloged: number; profiled: number }>> {
+  const q = await db();
+  const rows = await q(
+    `select d.city, count(*)::int as datasets, count(e.source_id)::int as cataloged, count(p.source_id)::int as profiled
+       from datasets d
+       left join entries e on e.city = d.city and e.source_id = d.source_id
+       left join profiles p on p.city = d.city and p.source_id = d.source_id
+      group by d.city`,
+  );
+  const bySource = new Map(rows.map((r) => [String(r.city), r]));
+  const out: Record<string, { datasets: number; cataloged: number; profiled: number }> = {};
+  for (const place of PLACES) {
+    const sum = { datasets: 0, cataloged: 0, profiled: 0 };
+    for (const s of place.sources) {
+      const r = bySource.get(s.city);
+      if (!r) continue;
+      sum.datasets += Number(r.datasets);
+      sum.cataloged += Number(r.cataloged);
+      sum.profiled += Number(r.profiled);
+    }
+    out[place.key] = sum;
+  }
+  return out;
 }
