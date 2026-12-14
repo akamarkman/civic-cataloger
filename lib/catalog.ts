@@ -141,12 +141,22 @@ export async function profile(city: string, sourceId: string) {
   return { meta, ...result };
 }
 
+/**
+ * Key for spotting the same dataset published twice. Junar portals deliberately publish a
+ * file ("datasets-...") and a table built from it ("dataviews-...") under one title, so
+ * only items of the same kind count as duplicates there.
+ */
+function duplicateKey(sourceId: string, title: string): string {
+  const kind = /^(dataviews|datasets)-/.exec(sourceId)?.[1] ?? "";
+  return `${kind}:${titleKey(title)}`;
+}
+
 async function duplicatesOf(city: string, meta: DatasetMeta) {
   const q = await db();
   const rows = await q(`select source_id, title from datasets where city = $1 and source_id <> $2`, [city, meta.sourceId]);
-  const key = titleKey(meta.title);
+  const key = duplicateKey(meta.sourceId, meta.title);
   return rows
-    .filter((r) => titleKey(String(r.title)) === key)
+    .filter((r) => duplicateKey(String(r.source_id), String(r.title)) === key)
     .map((r) => ({ sourceId: String(r.source_id), title: String(r.title) }));
 }
 
@@ -271,7 +281,7 @@ export async function listCatalog(city: string): Promise<CatalogListItem[]> {
   // Duplicate titles are visible from the listing alone, so flag them for every dataset.
   const byKey = new Map<string, CatalogListItem[]>();
   for (const item of items) {
-    const key = titleKey(item.title);
+    const key = duplicateKey(item.sourceId, item.title);
     byKey.set(key, [...(byKey.get(key) ?? []), item]);
   }
   for (const group of byKey.values()) {
