@@ -96,7 +96,7 @@ export default function CatalogPage() {
 }
 
 function Connect() {
-  const [origin, setOrigin] = useState("https://civic-cataloger-xcm.vercel.app");
+  const [origin, setOrigin] = useState("https://civic-cataloger.vercel.app");
   const [copied, setCopied] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
   const address = `${origin}/api/mcp`;
