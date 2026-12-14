@@ -91,12 +91,15 @@ async function cityOverview(key: string) {
   }
   // Map-layer hubs rarely set categories; their keywords are the next best guide to topics.
   let topicSource = "the city's categories";
-  if (items.every((i) => !i.category)) {
+  const placeWords = (PLACES.find((p) => p.sources.some((x) => sources.includes(x)))?.name ?? "").toLowerCase().replace(/, ca$/, "");
+  if (items.filter((i) => i.category).length < items.length / 2) {
     const tagCounts = new Map<string, { label: string; n: number }>();
     for (const i of items) {
       for (const t of new Set(i.tags.map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 40))) {
         const k = t.toLowerCase();
-        if (/^(gis|data|map|maps|layer|city|county|open data|public|feature|service|view|test)$/.test(k) || /^\d+$/.test(k)) continue;
+        if (/^(gis|data|map|maps|layer|layers|city|county|open data|public|feature|service|view|test|poi|survey123|basemap|city basemap)$/.test(k) || /^\d+$/.test(k)) continue;
+        // The place's own name and short codes for it ("CMV") say nothing about topic.
+        if (placeWords.includes(k) || k.includes(placeWords) || /^[A-Z0-9]{2,5}$/.test(t)) continue;
         const cur = tagCounts.get(k) ?? { label: t, n: 0 };
         cur.n += 1;
         tagCounts.set(k, cur);
@@ -106,7 +109,7 @@ async function cityOverview(key: string) {
     if (common.length) {
       topics.clear();
       for (const t of common) topics.set(t.label, t.n);
-      topicSource = "keywords on the datasets (the portal sets no categories); a dataset can have several";
+      topicSource = "keywords on the datasets (the portal sets few categories); a dataset can have several";
     }
   }
   const place = PLACES.find((p) => p.sources.every((s) => sources.includes(s)) && p.sources.length === sources.length);
@@ -146,7 +149,7 @@ async function cityOverview(key: string) {
           .filter(([t]) => !/map layers|uncategorized|general|other/i.test(t))
           .sort((a, b) => b[1] - a[1])
           .slice(0, 3)
-          .map(([t]) => `What does ${place?.name ?? key} publish about ${t.toLowerCase()}?`),
+          .map(([t]) => `What does ${(place?.name ?? key).replace(/, CA$/, "")} publish about ${t.toLowerCase()}?`),
     note:
       items.length === 0
         ? "Nothing has been saved for this city yet, so topics are unknown. search_datasets still searches the city's portal live."

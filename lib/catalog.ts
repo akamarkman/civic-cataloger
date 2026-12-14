@@ -253,6 +253,13 @@ export interface CatalogListItem {
   tags: string[];
 }
 
+/** ArcGIS stores categories as paths ("/Categories/Health Services/Homeless"); keep the top level. */
+export function cleanCategory(category: string | null | undefined): string | null {
+  if (!category) return null;
+  const parts = category.replace(/^\/?Categories\//i, "").split("/").map((p) => p.trim()).filter(Boolean);
+  return parts[0] ?? null;
+}
+
 /** Every dataset in a city with its flags; listing-level flags are computed for unprofiled ones. */
 export async function listCatalog(city: string): Promise<CatalogListItem[]> {
   getPortal(city);
@@ -280,7 +287,7 @@ export async function listCatalog(city: string): Promise<CatalogListItem[]> {
       flags: row.flags ? asJson<Flag[]>(row.flags) : metadataFlags(meta),
       dataUpdatedAt: meta.dataUpdatedAt,
       sourceUrl: meta.sourceUrl,
-      category: meta.category ?? null,
+      category: cleanCategory(meta.category),
       tags: meta.tags ?? [],
     };
   });

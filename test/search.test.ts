@@ -87,3 +87,9 @@ test("every Bay Area source has a unique key, and two-source places get a -porta
   expect(portals.sourceName("marin-county")).toBe("marin-county-portal");
   expect(portals.sourceName("oakland")).toBe("oakland");
 });
+
+test("ArcGIS category paths show as their top level", async () => {
+  expect(catalog.cleanCategory("/Categories/Health Services/Homeless Services")).toBe("Health Services");
+  expect(catalog.cleanCategory("Finance")).toBe("Finance");
+  expect(catalog.cleanCategory(null)).toBeNull();
+});
