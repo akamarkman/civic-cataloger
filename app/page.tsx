@@ -117,7 +117,7 @@ export default function CatalogPage() {
       {current && (
         <p style={{ fontSize: 13, color: "#555", margin: "0 0 12px" }}>
           Published through {current.sources.map((s, n) => (
-            <span key={s.source}>{n > 0 && (n === current.sources.length - 1 ? " and " : ", ")}<a href={s.homepage} target="_blank" rel="noreferrer">{s.label.toLowerCase()}</a></span>
+            <span key={s.source}>{n > 0 && (n === current.sources.length - 1 ? " and " : ", ")}<a href={s.homepage} target="_blank" rel="noreferrer">{/^[A-Z][^A-Z]*$/.test(s.label) ? s.label.toLowerCase() : s.label}</a></span>
           ))}.
         </p>
       )}
@@ -164,7 +164,7 @@ export default function CatalogPage() {
         <p style={{ margin: 0 }}>Flags are measured by the server from the city&apos;s own listing and data, not guessed by AI.</p>
       </details>
       <p style={{ fontSize: 13, color: "#555", margin: "0 0 4px" }}>
-        {visible.length === items.length ? `${items.length} datasets` : `${visible.length} of ${items.length} datasets`}. Click one to see its full record.
+        {visible.length === items.length ? `${items.length} ${items.length === 1 ? "dataset" : "datasets"}` : `${visible.length} of ${items.length} datasets`}. Click one to see its full record.
       </p>
       {items.length === 0 && <p>Nothing has been collected for this city yet.</p>}
       {items.length > 0 && visible.length === 0 && <p>No datasets match. Try a broader word, or clear the filters.</p>}
