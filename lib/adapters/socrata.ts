@@ -108,13 +108,16 @@ export const socrata: Adapter = {
     return { meta: toMeta(portal, r), raw: r };
   },
 
-  async rows(_portal, meta, { limit, filter, fields, order }) {
+  async rows(_portal, meta, { limit, filter, fields, order, groupBy }) {
     if (!meta.apiUrl) throw new Error("This dataset has no row API.");
+    // Grouped counts: one row per value of the field, largest first unless an order is given.
+    const select = groupBy ? (fields?.length ? fields.join(",") : `${groupBy}, count(*) as n`) : fields?.length ? fields.join(",") : undefined;
     const requestUrl = withParams(meta.apiUrl, {
       $limit: limit,
       $where: filter,
-      $select: fields?.length ? fields.join(",") : undefined,
-      $order: order,
+      $select: select,
+      $group: groupBy,
+      $order: order ?? (groupBy && !fields?.length ? "n DESC" : undefined),
     });
     const rows = await fetchJson<Record<string, unknown>[]>(requestUrl, { headers: headers() });
     return { rows, requestUrl };

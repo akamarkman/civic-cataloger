@@ -353,17 +353,24 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
         limit: z.number().int().min(1).max(1000).default(50),
         layer: z.number().int().optional().describe("ArcGIS only: layer number when a service has several."),
         count_only: z.boolean().default(false).describe("Return only the number of matching rows."),
+        group_by: z
+          .string()
+          .optional()
+          .describe("Socrata only (san-francisco, oakland, berkeley, richmond, the Socrata county portals, bay-area): count rows per value of this field, e.g. 'service_name'. Returns one row per value with n, largest first; combine with filter for a time window."),
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ city: c, id, filter, fields, order, limit, layer, count_only }) => {
+    async ({ city: c, id, filter, fields, order, limit, layer, count_only, group_by }) => {
       try {
         const source = await resolveSource(c, id);
         const portal = getPortal(source);
         const meta = await completeMeta(source, id);
         const adapter = adapterFor(portal.platform);
         if (count_only) return text({ count: await adapter.count(portal, meta, filter) });
-        const result = await adapter.rows(portal, meta, { limit, filter, fields, order, layer });
+        if (group_by && portal.platform !== "socrata") {
+          return failure(new Error(`group_by works on Socrata portals only; this dataset is on ${portal.platform}. Use count_only with a filter per value instead.`));
+        }
+        const result = await adapter.rows(portal, meta, { limit, filter, fields, order, layer, groupBy: group_by });
         return text({ title: meta.title, sourceUrl: meta.sourceUrl, requestUrl: result.requestUrl, rowCount: result.rows.length, rows: result.rows });
       } catch (e) {
         return failure(e);

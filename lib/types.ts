@@ -80,7 +80,7 @@ export interface Adapter {
   rows(
     portal: Portal,
     meta: DatasetMeta,
-    options: { limit: number; filter?: string; fields?: string[]; order?: string; layer?: number },
+    options: { limit: number; filter?: string; fields?: string[]; order?: string; layer?: number; groupBy?: string },
   ): Promise<RowsResult>;
   count(portal: Portal, meta: DatasetMeta, filter?: string): Promise<number | null>;
   /** Min and max of a date column computed by the platform, when it can. */
