@@ -76,7 +76,8 @@ function toMeta(portal: Portal, item: ArcgisItem, layer: ArcgisLayer | null, ser
     description,
     tags: item.tags ?? [],
     category: item.categories?.[0] ?? null,
-    publisher: item.accessInformation || item.owner || null,
+    // The item owner is a staff login, not a publisher; fall back to the city.
+    publisher: plainText(item.accessInformation) || portal.name,
     license: plainText(item.licenseInfo),
     sourceUrl: `https://www.arcgis.com/home/item.html?id=${item.id}`,
     apiUrl: item.url ? `${item.url.replace(/\/$/, "")}/${layerId}` : null,

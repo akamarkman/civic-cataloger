@@ -80,6 +80,11 @@ async function connect(): Promise<Query> {
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
     const dir = process.env.PGLITE_DIR ?? ".data/pglite";
+    if (dir !== "memory") {
+      const { mkdirSync } = await import("node:fs");
+      const { dirname } = await import("node:path");
+      mkdirSync(dirname(dir), { recursive: true });
+    }
     const db = dir === "memory" ? new PGlite() : new PGlite(dir);
     await db.exec(SCHEMA);
     query = async (text, params = []) => (await db.query<Row>(text, params)).rows;

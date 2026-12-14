@@ -59,6 +59,8 @@ export function metadataFlags(meta: DatasetMeta, now = Date.now()): Flag[] {
   const flags: Flag[] = [];
   if (!meta.description || meta.description.length < 20) {
     flags.push({ kind: "undocumented", detail: meta.description ? "Description is under 20 characters." : "No description.", provenance: "measured" });
+  } else if (titleKey(meta.description) === titleKey(meta.title)) {
+    flags.push({ kind: "undocumented", detail: "The description only repeats the title.", provenance: "measured" });
   }
   if (isPlaceholderName(meta.title)) {
     flags.push({ kind: "placeholder_name", detail: `"${meta.title}" looks like a test, copy, or system-generated name.`, provenance: "measured" });
