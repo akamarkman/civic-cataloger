@@ -61,7 +61,7 @@ create table if not exists harvest_state (
   updated_at timestamptz not null default now()
 );
 -- One-time move (2026-12-13): "palo-alto" was the ArcGIS map data before the city's Junar
--- portal took that name. Moves earlier ArcGIS records to "palo-alto-gis"; a no-op afterwards.
+-- portal took that name. Moves earlier ArcGIS records to "palo-alto-gis", a no-op afterwards.
 delete from harvest_state where city = 'palo-alto' and exists (select 1 from datasets where city = 'palo-alto' and platform = 'arcgis');
 update entries set city = 'palo-alto-gis' where city = 'palo-alto' and source_id in (select source_id from datasets where city = 'palo-alto' and platform = 'arcgis');
 update profiles set city = 'palo-alto-gis' where city = 'palo-alto' and source_id in (select source_id from datasets where city = 'palo-alto' and platform = 'arcgis');

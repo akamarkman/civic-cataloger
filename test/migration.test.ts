@@ -2,6 +2,14 @@ import { PGlite } from "@electric-sql/pglite";
 import { expect, test } from "vitest";
 import { SCHEMA } from "@/lib/db";
 
+test("schema splits into whole statements, as the hosted database runs it", () => {
+  // The hosted path runs SCHEMA one statement at a time, split on semicolons.
+  for (const statement of SCHEMA.split(";").map((s) => s.trim()).filter(Boolean)) {
+    const code = statement.split("\n").filter((l) => !l.trim().startsWith("--")).join(" ").trim();
+    expect(code).toMatch(/^(create|update|delete|insert)\b/i);
+  }
+});
+
 test("old ArcGIS records under palo-alto move to palo-alto-gis once; Junar records stay", async () => {
   const pg = new PGlite();
   await pg.exec(SCHEMA);
