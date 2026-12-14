@@ -89,6 +89,26 @@ async function cityOverview(key: string) {
     const topic = i.category ?? (sources.length > 1 ? portal.sourceLabel : "Uncategorized");
     topics.set(topic, (topics.get(topic) ?? 0) + 1);
   }
+  // Map-layer hubs rarely set categories; their keywords are the next best guide to topics.
+  let topicSource = "the city's categories";
+  if (items.every((i) => !i.category)) {
+    const tagCounts = new Map<string, { label: string; n: number }>();
+    for (const i of items) {
+      for (const t of new Set(i.tags.map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 40))) {
+        const k = t.toLowerCase();
+        if (/^(gis|data|map|maps|layer|city|county|open data|public|feature|service|view|test)$/.test(k) || /^\d+$/.test(k)) continue;
+        const cur = tagCounts.get(k) ?? { label: t, n: 0 };
+        cur.n += 1;
+        tagCounts.set(k, cur);
+      }
+    }
+    const common = [...tagCounts.values()].filter((t) => t.n >= 2).sort((a, b) => b.n - a.n).slice(0, 15);
+    if (common.length) {
+      topics.clear();
+      for (const t of common) topics.set(t.label, t.n);
+      topicSource = "keywords on the datasets (the portal sets no categories); a dataset can have several";
+    }
+  }
   const place = PLACES.find((p) => p.sources.every((s) => sources.includes(s)) && p.sources.length === sources.length);
   const recent = items
     .filter((i) => i.dataUpdatedAt)
@@ -113,6 +133,7 @@ async function cityOverview(key: string) {
       flagged: progress.flagged,
       flagCounts: progress.flagCounts,
     },
+    topicsFrom: topicSource,
     topics: [...topics.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([topic, datasets]) => ({ topic, datasets })),
     alreadyCataloged: items
       .filter((i) => i.cataloged)

@@ -250,6 +250,7 @@ export interface CatalogListItem {
   dataUpdatedAt: string | null;
   sourceUrl: string;
   category: string | null;
+  tags: string[];
 }
 
 /** Every dataset in a city with its flags; listing-level flags are computed for unprofiled ones. */
@@ -280,6 +281,7 @@ export async function listCatalog(city: string): Promise<CatalogListItem[]> {
       dataUpdatedAt: meta.dataUpdatedAt,
       sourceUrl: meta.sourceUrl,
       category: meta.category ?? null,
+      tags: meta.tags ?? [],
     };
   });
   // Duplicate titles are visible from the listing alone, so flag them for every dataset.
