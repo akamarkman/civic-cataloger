@@ -6,27 +6,42 @@ import {
   completeMeta,
   getRecord,
   harvest,
-  listCatalog,
+  listPlace,
+  placeStatus,
   profile,
   rawRecord,
   refreshDataset,
-  status,
+  resolveSource,
   writeEntry,
 } from "./catalog";
 import { db } from "./db";
 import { toDcat, toMarcCollection, toMarkdown } from "./export";
-import { PORTALS, getPortal } from "./portals";
+import { PLACES, PORTALS, cityNames, getPortal, sourcesFor } from "./portals";
+import { cleanDescription, queryWords, relatedWords, searchSaved, shorten } from "./search";
 
-export const SERVER_INSTRUCTIONS = `Civic Cataloger gives you one set of tools over city open-data portals that run on different platforms (Socrata, CKAN, ArcGIS, Junar), plus a permanent catalog that you help write.
+const INTRO = `Civic Cataloger gives you one set of tools over city open-data portals that run on different platforms (Socrata, CKAN, ArcGIS, Junar), plus a permanent catalog that AI sessions write as they work.
 
-How to work:
-1. Find data with search_datasets. It searches the cities live and the saved catalog, where earlier sessions may already have described a dataset the city left undocumented.
-2. Before relying on a dataset, read it with get_dataset. Every fact is labelled with where it came from: fromCity (what the city published), measured (computed from the data), aiInferred (written by an AI in an earlier session; treat as helpful but unverified).
-3. Pull rows with query_dataset. Filters use each platform's own syntax; the tool description explains it.
-4. Catalog as you go. Whenever you learn something about a dataset that the city did not write down (what it contains, what a column means, what period it covers, how it connects to another dataset), save it with write_catalog_entry or link_datasets, if those tools are available. Only state what you saw in the data or the city's metadata; name the evidence and give a confidence. The next session starts from what you save.
-5. To catalog a whole city: harvest_portal until done, then list_catalog with filter "uncataloged" and work through datasets: profile_dataset, look at sample rows, write_catalog_entry. catalog_status shows progress.
+Cities: ${PLACES.map((p) => `${p.key} (${p.sources.map((s) => s.sourceLabel.toLowerCase()).join(" and ")})`).join(", ")}. Pass the city name; a city with several sources is searched across all of them.`;
 
-When answering a user, cite the dataset title and its source link.`;
+const READ_STEPS = `How to work:
+1. New to a city? Start with city_overview: what it publishes, by topic, how well documented it is, and example questions.
+2. Find data with search_datasets. It searches the cities' portals live and every dataset already saved here, including AI-written summaries, and suggests related words when nothing matches.
+3. Before relying on a dataset, read it with get_dataset. Every fact is labelled with where it came from: fromCity (what the city published), measured (computed from the data), aiInferred (written by an AI in an earlier session; helpful but unverified).
+4. Pull rows with query_dataset. Filters use each platform's own syntax; the tool description explains it.`;
+
+const ANSWER_RULES = `When answering a user, cite the dataset title and its source link, and say when a dataset is flagged stale, empty or incomplete.`;
+
+/** The guidance an assistant gets on connecting, matched to what this connection can do. */
+export function serverInstructions(canWrite: boolean): string {
+  if (!canWrite) {
+    return `${INTRO}\n\n${READ_STEPS}\n\n${ANSWER_RULES}\n\nThis connection is read-only: you can search and read everything, including what earlier sessions cataloged, but not change the catalog.`;
+  }
+  return `${INTRO}\n\n${READ_STEPS}
+5. Catalog as you go. Whenever you learn something about a dataset that the city did not write down (what it contains, what a column means, what period it covers, how it connects to another dataset), save it with write_catalog_entry or link_datasets. Only state what you saw in the data or the city's metadata; name the evidence and give a confidence. The next session starts from what you save.
+6. To catalog a whole city: harvest_portal until done, then list_catalog with filter "uncataloged" and work through datasets: profile_dataset, look at sample rows, write_catalog_entry. catalog_status shows progress.
+
+${ANSWER_RULES}`;
+}
 
 function text(value: unknown) {
   return { content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 1) }] };
@@ -36,23 +51,128 @@ function failure(error: unknown) {
   return { content: [{ type: "text" as const, text: `Error: ${(error as Error).message}` }], isError: true };
 }
 
-const city = z.string().describe(`City slug. One of: ${PORTALS.map((p) => p.city).join(", ")}`);
+const city = z
+  .string()
+  .describe(`City: ${PLACES.map((p) => p.key).join(", ")}. palo-alto covers both its sources; to name one, use palo-alto-portal or palo-alto-gis.`);
+const EXAMPLE_QUESTIONS: Record<string, string[]> = {
+  "palo-alto": [
+    "Where are road problem reports concentrated in Palo Alto?",
+    "Which Palo Alto streets have the oldest pavement?",
+    "What does Palo Alto publish about city salaries and the budget?",
+  ],
+  "san-francisco": [
+    "How many street trees does San Francisco maintain, and which species are most common?",
+    "What are the most common 311 service requests in San Francisco this month?",
+    "What does San Francisco publish about pavement condition?",
+  ],
+  "san-jose": [
+    "What does San Jose publish about pavement condition?",
+    "Where are San Jose's parks and what amenities do they list?",
+    "What does San Jose publish about its budget?",
+  ],
+};
 const datasetId = z.string().describe("Dataset id as returned by search_datasets or list_catalog (sourceId).");
+
+/** City overview: what a city publishes, by topic, how well it is documented, and where to start. */
+async function cityOverview(key: string) {
+  const sources = sourcesFor(key);
+  const items = await listPlace(key);
+  const progress = await placeStatus(key);
+  const topics = new Map<string, number>();
+  for (const i of items) {
+    const portal = getPortal(i.city);
+    const topic = i.category ?? (sources.length > 1 ? portal.sourceLabel : "Uncategorized");
+    topics.set(topic, (topics.get(topic) ?? 0) + 1);
+  }
+  const place = PLACES.find((p) => p.sources.every((s) => sources.includes(s)) && p.sources.length === sources.length);
+  const recent = items
+    .filter((i) => i.dataUpdatedAt)
+    .sort((a, b) => String(b.dataUpdatedAt).localeCompare(String(a.dataUpdatedAt)))
+    .slice(0, 5);
+  return {
+    city: key,
+    name: place?.name ?? sources[0].name,
+    sources: sources.map((p) => ({
+      source: p.city,
+      label: p.sourceLabel,
+      platform: p.platform,
+      homepage: p.homepage,
+      notes: p.notes ?? null,
+      datasets: items.filter((i) => i.city === p.city).length,
+    })),
+    progress: {
+      datasets: progress.datasets,
+      catalogedByAi: progress.cataloged,
+      checkedForQuality: progress.profiled,
+      missingDescription: progress.missingDescription,
+      flagged: progress.flagged,
+      flagCounts: progress.flagCounts,
+    },
+    topics: [...topics.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([topic, datasets]) => ({ topic, datasets })),
+    alreadyCataloged: items
+      .filter((i) => i.cataloged)
+      .slice(0, 8)
+      .map((i) => ({ city: i.city, sourceId: i.sourceId, title: i.suggestedTitle ?? i.title, summary: shorten(i.summary, 200) })),
+    recentlyUpdated: recent.map((i) => ({ city: i.city, sourceId: i.sourceId, title: i.title, dataUpdatedAt: i.dataUpdatedAt })),
+    exampleQuestions: place ? EXAMPLE_QUESTIONS[place.key] ?? [] : [],
+    note:
+      items.length === 0
+        ? "Nothing has been saved for this city yet, so topics are unknown. search_datasets still searches the city's portal live."
+        : sources.some((p) => !items.some((i) => i.city === p.city))
+          ? "Some sources have not been saved yet; search_datasets still searches them live."
+          : null,
+  };
+}
+
+const FLAG_MEANINGS = {
+  stale: "Not updated for over twice its stated schedule, or over a year with no schedule.",
+  empty: "The data has no rows.",
+  broken: "The city's data address returned an error.",
+  gappy: "At least one column is mostly empty.",
+  undocumented: "No description, or one that only repeats the title.",
+  placeholder_name: "The title looks like a test or placeholder name.",
+  duplicate_suspect: "Another dataset in the same source has a near-identical title.",
+};
 
 export function registerTools(server: McpServer, options: { canWrite: boolean }) {
   server.registerTool(
     "list_portals",
     {
-      title: "List city portals",
-      description: "The cities this server covers, their platform, and their catalog progress.",
+      title: "List cities",
+      description: "The cities this server covers, the portals each publishes through, and how far cataloging has got.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
     async () => {
       try {
-        const out = [];
-        for (const p of PORTALS) out.push({ ...p, catalog: await status(p.city) });
-        return text({ canWriteCatalog: options.canWrite, portals: out });
+        const cities = [];
+        for (const place of PLACES) {
+          cities.push({
+            city: place.key,
+            name: place.name,
+            sources: place.sources.map((p) => ({ source: p.city === place.key && place.sources.length > 1 ? "palo-alto-portal" : p.city, label: p.sourceLabel, platform: p.platform, homepage: p.homepage, notes: p.notes ?? null })),
+            catalog: await placeStatus(place.key),
+          });
+        }
+        return text({ canWriteCatalog: options.canWrite, cities, acceptedCityNames: cityNames() });
+      } catch (e) {
+        return failure(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "city_overview",
+    {
+      title: "City overview",
+      description:
+        "Start here for a city: what it publishes and through which portals, datasets per topic, how many are documented or flagged, what is already cataloged, recently updated datasets, and example questions to ask.",
+      inputSchema: z.object({ city }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ city: c }) => {
+      try {
+        return text(await cityOverview(c));
       } catch (e) {
         return failure(e);
       }
@@ -64,7 +184,7 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
     {
       title: "Search datasets",
       description:
-        "Search one or all cities for datasets. Returns live matches from each city's portal and matches from the saved catalog, including AI-written summaries that make undocumented datasets findable.",
+        "Search one or all cities for datasets. Returns live matches from each city's portal plus matches among every dataset saved here (titles, the city's descriptions, categories, tags and AI-written summaries), ranked by how many of your words they contain. When nothing matches, it retries with related words and says which.",
       inputSchema: z.object({
         query: z.string().describe("Plain words, e.g. 'pavement condition' or 'street trees'."),
         city: city.optional().describe("Limit to one city; omit to search all."),
@@ -73,45 +193,64 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
       annotations: { readOnlyHint: true },
     },
     async ({ query, city: only, limit }) => {
-      const portals = only ? [getPortal(only)] : PORTALS;
-      const live = await Promise.allSettled(portals.map((p) => adapterFor(p.platform).search(p, query, limit)));
-      const errors = live.flatMap((r, i) => (r.status === "rejected" ? [{ city: portals[i].city, error: (r.reason as Error).message }] : []));
-      const liveMatches = live.flatMap((r) =>
-        r.status === "fulfilled"
-          ? r.value.map(({ meta }) => ({
-              city: meta.city,
-              sourceId: meta.sourceId,
-              title: meta.title,
-              description: meta.description?.slice(0, 240) ?? null,
-              dataUpdatedAt: meta.dataUpdatedAt,
-              sourceUrl: meta.sourceUrl,
-            }))
-          : [],
-      );
-      const q = await db();
-      const words = query.split(/\s+/).filter((w) => w.length > 2);
-      const catalogMatches = words.length
-        ? await q(
-            `select d.city, d.source_id, d.title, e.fields->>'suggested_title' as suggested_title, e.fields->>'summary' as summary
-               from entries e join datasets d on d.city = e.city and d.source_id = e.source_id
-              where ($1::text is null or d.city = $1)
-                and (${words.map((_, i) => `(e.fields::text ilike $${i + 2} or d.title ilike $${i + 2})`).join(" or ")})
-              limit $${words.length + 2}`,
-            [only ?? null, ...words.map((w) => `%${w}%`), limit],
-          )
-        : [];
-      return text({
-        liveMatches,
-        errors,
-        catalogMatches: catalogMatches.map((r) => ({
-          city: r.city,
-          sourceId: r.source_id,
-          title: r.title,
-          suggestedTitle: r.suggested_title,
-          summary: String(r.summary ?? "").slice(0, 300),
-          provenance: "ai_inferred",
-        })),
-      });
+      try {
+        const portals = only ? sourcesFor(only) : PORTALS;
+        const sources = portals.map((p) => p.city);
+        const live = await Promise.allSettled(portals.map((p) => adapterFor(p.platform).search(p, query, limit)));
+        const errors = live.flatMap((r, i) => (r.status === "rejected" ? [{ city: portals[i].city, error: (r.reason as Error).message }] : []));
+        const liveMatches = live.flatMap((r) =>
+          r.status === "fulfilled"
+            ? r.value.map(({ meta }) => ({
+                city: meta.city,
+                sourceId: meta.sourceId,
+                title: meta.title,
+                description: shorten(cleanDescription(meta.description), 240),
+                dataUpdatedAt: meta.dataUpdatedAt,
+                sourceUrl: meta.sourceUrl,
+              }))
+            : [],
+        );
+        let saved = await searchSaved(sources, queryWords(query), limit);
+        let relatedTried: string[] = [];
+        if (!liveMatches.length && !saved.length) {
+          relatedTried = relatedWords(query);
+          saved = await searchSaved(sources, relatedTried, limit);
+        }
+        // A live match already shown is enriched with anything saved about it rather than listed twice.
+        const savedByKey = new Map(saved.map((m) => [`${m.city}/${m.sourceId}`, m]));
+        const enrichedLive = liveMatches.map((m) => {
+          const s = savedByKey.get(`${m.city}/${m.sourceId}`);
+          return s?.cataloged ? { ...m, suggestedTitle: s.suggestedTitle, aiSummary: s.aiSummary } : m;
+        });
+        const liveKeys = new Set(liveMatches.map((m) => `${m.city}/${m.sourceId}`));
+        const catalogMatches = saved
+          .filter((m) => !liveKeys.has(`${m.city}/${m.sourceId}`) || m.cataloged)
+          .map(({ wordsMatched: _w, ...m }) => m);
+
+        const hints: string[] = [];
+        if (relatedTried.length) {
+          hints.push(
+            catalogMatches.length
+              ? `Nothing used your words, so these matches use related words: ${relatedTried.join(", ")}.`
+              : `Nothing matched your words or related ones (${relatedTried.join(", ") || "none known"}).`,
+          );
+        }
+        if (!enrichedLive.length && !catalogMatches.length) {
+          if (only) {
+            const elsewhere = PORTALS.filter((p) => !sources.includes(p.city)).map((p) => p.city);
+            const other = await searchSaved(elsewhere, [...queryWords(query), ...relatedWords(query)], 5);
+            if (other.length) {
+              const cities = [...new Set(other.map((m) => getPortal(m.city).name))];
+              hints.push(`Other cities have matches (${cities.join(", ")}); search again without a city to see them.`);
+            }
+          }
+          hints.push("City portals match exact words; try the word the city would use (e.g. 'pavement' rather than 'potholes'), or call city_overview to see this city's topics.");
+        }
+        if (errors.length) hints.push("Some portals did not answer; their saved datasets are still searched.");
+        return text({ liveMatches: enrichedLive, catalogMatches, errors, ...(hints.length ? { hints } : {}) });
+      } catch (e) {
+        return failure(e);
+      }
     },
   );
 
@@ -130,9 +269,12 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
     },
     async ({ city: c, id, refresh }) => {
       try {
-        if (refresh) await refreshDataset(c, id);
-        else await completeMeta(c, id);
-        return text(await getRecord(c, id));
+        const source = await resolveSource(c, id);
+        if (refresh) await refreshDataset(source, id);
+        else await completeMeta(source, id);
+        const record = await getRecord(source, id);
+        if (!record) return text("Not found.");
+        return text({ ...record, flagMeanings: Object.fromEntries(record.measured.flags.map((f) => [f.kind, FLAG_MEANINGS[f.kind as keyof typeof FLAG_MEANINGS] ?? null])) });
       } catch (e) {
         return failure(e);
       }
@@ -149,7 +291,7 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
     },
     async ({ city: c, id }) => {
       try {
-        return text((await rawRecord(c, id)) ?? "Not fetched yet; call get_dataset first.");
+        return text((await rawRecord(await resolveSource(c, id), id)) ?? "Not fetched yet; call get_dataset first.");
       } catch (e) {
         return failure(e);
       }
@@ -160,10 +302,10 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
     "query_dataset",
     {
       title: "Query dataset rows",
-      description: `Fetch rows from a dataset. Filter syntax depends on the city's platform:
+      description: `Fetch rows from a dataset. Filter syntax depends on the platform the dataset lives on (get_dataset shows it as fromCity.platform):
 - Socrata (san-francisco): SoQL where clause, e.g. "status = 'Open' AND requested_datetime > '2026-01-01'"
-- ArcGIS (palo-alto-gis): SQL where clause, e.g. "STREET = 'Middlefield Road'"
-- Junar (palo-alto): "columnN[contains]text", N counting columns from 0, e.g. "column1[contains]EMERSON"
+- ArcGIS (palo-alto map layers): SQL where clause, e.g. "STREET = 'Middlefield Road'"
+- Junar (palo-alto city portal, ids like dataviews-123): "columnN[contains]text", N counting columns from 0, e.g. "column1[contains]EMERSON"
 - CKAN (san-jose): full-text search words (no field conditions)
 Use get_dataset first to learn field names. Returns the exact request URL so answers can cite it.`,
       inputSchema: z.object({
@@ -180,8 +322,9 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     },
     async ({ city: c, id, filter, fields, order, limit, layer, count_only }) => {
       try {
-        const portal = getPortal(c);
-        const meta = await completeMeta(c, id);
+        const source = await resolveSource(c, id);
+        const portal = getPortal(source);
+        const meta = await completeMeta(source, id);
         const adapter = adapterFor(portal.platform);
         if (count_only) return text({ count: await adapter.count(portal, meta, filter) });
         const result = await adapter.rows(portal, meta, { limit, filter, fields, order, layer });
@@ -196,13 +339,16 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     "catalog_status",
     {
       title: "Catalog status",
-      description: "How far cataloging has got for a city: datasets known, cataloged, profiled, flagged by kind, links.",
-      inputSchema: z.object({ city }),
+      description: "How far cataloging has got: datasets known, cataloged, checked for quality, flagged by kind, links. Omit city for every city.",
+      inputSchema: z.object({ city: city.optional() }),
       annotations: { readOnlyHint: true },
     },
     async ({ city: c }) => {
       try {
-        return text(await status(c));
+        if (c) return text(await placeStatus(c));
+        const all = [];
+        for (const place of PLACES) all.push(await placeStatus(place.key));
+        return text({ cities: all, flagMeanings: FLAG_MEANINGS });
       } catch (e) {
         return failure(e);
       }
@@ -213,36 +359,44 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     "list_catalog",
     {
       title: "List catalog",
-      description: "Datasets saved for a city, with quality flags and any AI summary. Use filter 'uncataloged' to find work still to do.",
+      description:
+        "Datasets saved for a city, with quality flags and any AI summary; cataloged ones first. Filter by state or by topic (city_overview lists a city's topics).",
       inputSchema: z.object({
         city,
         filter: z.enum(["all", "uncataloged", "cataloged", "flagged", "undocumented"]).default("all"),
+        topic: z.string().optional().describe("Only datasets whose city category contains this text, e.g. 'Infrastructure'."),
         limit: z.number().int().min(1).max(200).default(50),
         offset: z.number().int().min(0).default(0),
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ city: c, filter, limit, offset }) => {
+    async ({ city: c, filter, topic, limit, offset }) => {
       try {
-        const all = await listCatalog(c);
-        const chosen = all.filter((i) =>
-          filter === "uncataloged" ? !i.cataloged
-          : filter === "cataloged" ? i.cataloged
-          : filter === "flagged" ? i.flags.length > 0
-          : filter === "undocumented" ? !i.cityDescription
-          : true,
-        );
+        const all = await listPlace(c);
+        const chosen = all
+          .filter((i) =>
+            filter === "uncataloged" ? !i.cataloged
+            : filter === "cataloged" ? i.cataloged
+            : filter === "flagged" ? i.flags.length > 0
+            : filter === "undocumented" ? i.flags.some((f) => f.kind === "undocumented")
+            : true,
+          )
+          .filter((i) => !topic || (i.category ?? getPortal(i.city).sourceLabel).toLowerCase().includes(topic.toLowerCase()))
+          .sort((a, b) => Number(b.cataloged) - Number(a.cataloged));
         return text({
           total: chosen.length,
           offset,
           items: chosen.slice(offset, offset + limit).map((i) => ({
+            city: i.city,
             sourceId: i.sourceId,
             title: i.title,
             suggestedTitle: i.suggestedTitle,
-            summary: i.summary?.slice(0, 200) ?? null,
-            cityDescription: i.cityDescription?.slice(0, 160) ?? null,
+            topic: i.category,
+            summary: shorten(i.summary, 200),
+            cityDescription: shorten(cleanDescription(i.cityDescription), 160),
             flags: i.flags.map((f) => f.kind),
           })),
+          ...(chosen.length === 0 && topic ? { hint: "No datasets in that topic; city_overview lists the topics this city uses." } : {}),
         });
       } catch (e) {
         return failure(e);
@@ -265,13 +419,21 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     },
     async ({ city: c, format, ids }) => {
       try {
-        const chosen = ids ?? (await listCatalog(c)).filter((i) => i.cataloged).map((i) => i.sourceId);
+        const chosen = ids
+          ? await Promise.all(ids.map(async (id) => ({ city: await resolveSource(c, id), sourceId: id })))
+          : (await listPlace(c)).filter((i) => i.cataloged).map((i) => ({ city: i.city, sourceId: i.sourceId }));
         const records = [];
-        for (const id of chosen.slice(0, 100)) {
-          const r = await getRecord(c, id);
+        for (const item of chosen.slice(0, 100)) {
+          const r = await getRecord(item.city, item.sourceId);
           if (r) records.push(r);
         }
-        if (!records.length) return text("Nothing cataloged yet for that selection.");
+        if (!records.length) {
+          return text(
+            options.canWrite
+              ? "Nothing cataloged yet for that selection. Catalog datasets first: list_catalog with filter 'uncataloged', then profile_dataset and write_catalog_entry for each."
+              : "Nothing cataloged yet for that selection. This connection is read-only, so it cannot add entries; get_dataset still shows what the city published for any dataset.",
+          );
+        }
         if (format === "markdown") return text(records.map(toMarkdown).join("\n\n---\n\n"));
         if (format === "dcat") return text(toDcat(records));
         return text(toMarcCollection(records));
@@ -297,6 +459,8 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     },
   );
 
+  registerPrompts(server, options);
+
   if (!options.canWrite) return;
 
   server.registerTool(
@@ -304,12 +468,20 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     {
       title: "Harvest portal",
       description:
-        "Pull a city's full dataset listing into the catalog. Works in batches that fit one request; call again until done is true. restart starts over.",
+        "Pull a city's full dataset listing into the catalog. Works in batches that fit one request; call again until done is true. restart starts over. A city with several sources is harvested one source at a time.",
       inputSchema: z.object({ city, restart: z.boolean().default(false) }),
     },
     async ({ city: c, restart }) => {
       try {
-        return text(await harvest(c, 40000, restart));
+        const results = [];
+        for (const p of sourcesFor(c)) {
+          const r = await harvest(p.city, 40000, restart);
+          results.push(r);
+          if (!r.done) break;
+        }
+        const sources = sourcesFor(c);
+        const done = results.length === sources.length && results.every((r) => r.done);
+        return text(results.length === 1 && sources.length === 1 ? results[0] : { city: c, done, sources: results });
       } catch (e) {
         return failure(e);
       }
@@ -326,7 +498,7 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     },
     async ({ city: c, id }) => {
       try {
-        const result = await profile(c, id);
+        const result = await profile(await resolveSource(c, id), id);
         return text({ title: result.meta.title, columns: result.meta.columns, profile: result.profile, flags: result.flags });
       } catch (e) {
         return failure(e);
@@ -359,7 +531,7 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     },
     async ({ city: c, id, ...fields }) => {
       try {
-        return text({ saved: await writeEntry(c, id, fields) });
+        return text({ saved: await writeEntry(await resolveSource(c, id), id, fields) });
       } catch (e) {
         return failure(e);
       }
@@ -382,11 +554,76 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
     },
     async ({ city_a, id_a, city_b, id_b, join_key, note }) => {
       try {
-        await addLink({ city: city_a, sourceId: id_a }, { city: city_b, sourceId: id_b }, join_key, note ?? null);
+        await addLink({ city: await resolveSource(city_a, id_a), sourceId: id_a }, { city: await resolveSource(city_b, id_b), sourceId: id_b }, join_key, note ?? null);
         return text({ linked: true });
       } catch (e) {
         return failure(e);
       }
     },
+  );
+}
+
+function userPrompt(body: string) {
+  return { messages: [{ role: "user" as const, content: { type: "text" as const, text: body } }] };
+}
+
+const cityArg = z.string().optional().describe(`City: ${PLACES.map((p) => p.key).join(", ")}. Leave empty for all.`);
+
+/** Ready-made starting points; assistants such as Claude list these for the user to pick. */
+function registerPrompts(server: McpServer, options: { canWrite: boolean }) {
+  server.registerPrompt(
+    "start_here",
+    {
+      title: "What can I ask about this city?",
+      description: "A tour of a city's open data: what it publishes, what is well documented, and questions worth asking.",
+      argsSchema: z.object({ city: cityArg }),
+    },
+    ({ city: c }) =>
+      userPrompt(
+        `I'm new to Civic Cataloger. Call city_overview for ${c ? `"${c}"` : `each city (${PLACES.map((p) => p.key).join(", ")})`}. Then tell me in plain language: what kinds of data the city publishes and through which portals, which parts are well documented and which are missing descriptions or flagged, and five specific questions I could ask that the data can actually answer. Keep it short and link each portal.`,
+      ),
+  );
+
+  server.registerPrompt(
+    "answer_with_sources",
+    {
+      title: "Answer a question from city data, with sources",
+      description: "Answers a question from the cities' open data, checking quality flags and citing every dataset and request used.",
+      argsSchema: z.object({ question: z.string().describe("What you want to know."), city: cityArg }),
+    },
+    ({ question, city: c }) =>
+      userPrompt(
+        `Answer this from city open data using Civic Cataloger${c ? ` (city: ${c})` : ""}: ${question}
+
+Work this way: search_datasets to find candidates (try the city's likely wording if the first search finds nothing); get_dataset on the ones you use, to learn the fields and check quality flags; query_dataset for the actual rows or counts. In the answer, cite each dataset's title and source link and the request URL you used, and say plainly if a dataset is stale, empty or incomplete.${options.canWrite ? " Save anything you learn that the city did not document with write_catalog_entry." : ""}`,
+      ),
+  );
+
+  server.registerPrompt(
+    "explore_topic",
+    {
+      title: "Find everything on a topic",
+      description: "Lists the datasets on one topic across cities, what each contains, and how they connect.",
+      argsSchema: z.object({ topic: z.string().describe("e.g. 'street trees', 'pavement', '311 requests'."), city: cityArg }),
+    },
+    ({ topic, city: c }) =>
+      userPrompt(
+        `Using Civic Cataloger, find every dataset about "${topic}"${c ? ` in ${c}` : " across all cities"}. For each: what one row is, the period it covers, how current it is, and any quality flags (use get_dataset). Then say which ones could be combined and on what field. Cite source links.`,
+      ),
+  );
+
+  if (!options.canWrite) return;
+
+  server.registerPrompt(
+    "catalog_datasets",
+    {
+      title: "Catalog a batch of datasets",
+      description: "Works through uncataloged datasets in a city, writing a summary, column definitions and subjects for each.",
+      argsSchema: z.object({ city: z.string().describe(`City: ${PLACES.map((p) => p.key).join(", ")}.`), count: z.string().optional().describe("How many datasets; default 10.") }),
+    },
+    ({ city: c, count }) =>
+      userPrompt(
+        `Catalog ${count || "10"} datasets in ${c} with Civic Cataloger. Call catalog_status first; if nothing is harvested, call harvest_portal until done. Then list_catalog with filter "uncataloged", preferring flagged or undocumented ones. For each: profile_dataset, query_dataset for a few sample rows, then write_catalog_entry with a plain summary, a suggested title if the city's is cryptic, column definitions, Library of Congress style subjects, temporal coverage and quality notes, each with confidence and evidence. Link related datasets with link_datasets. Finish with catalog_status and a short report of what you found.`,
+      ),
   );
 }

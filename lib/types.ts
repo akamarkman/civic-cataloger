@@ -4,9 +4,13 @@ export type Platform = "socrata" | "ckan" | "arcgis" | "junar";
 export type Provenance = "city" | "measured" | "ai_inferred";
 
 export interface Portal {
-  /** Short slug used in every tool call, e.g. "palo-alto". */
+  /** Short slug that identifies this source in stored records, e.g. "palo-alto-gis". */
   city: string;
   name: string;
+  /** The city this source belongs to; one city can publish through several sources. */
+  place: string;
+  /** Plain label for this source within its city, e.g. "City map layers". */
+  sourceLabel: string;
   platform: Platform;
   /** Human-facing home of the portal. */
   homepage: string;

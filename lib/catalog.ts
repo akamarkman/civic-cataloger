@@ -1,6 +1,6 @@
 import { adapterFor } from "./adapters";
 import { db } from "./db";
-import { getPortal } from "./portals";
+import { getPortal, sourcesFor } from "./portals";
 import { type Flag, type Profile, metadataFlags, profileDataset, titleKey } from "./quality";
 import type { DatasetMeta, FetchedDataset } from "./types";
 
@@ -238,6 +238,7 @@ export async function getRecord(city: string, sourceId: string): Promise<Catalog
 }
 
 export interface CatalogListItem {
+  city: string;
   sourceId: string;
   title: string;
   suggestedTitle: string | null;
@@ -248,6 +249,7 @@ export interface CatalogListItem {
   flags: Flag[];
   dataUpdatedAt: string | null;
   sourceUrl: string;
+  category: string | null;
 }
 
 /** Every dataset in a city with its flags; listing-level flags are computed for unprofiled ones. */
@@ -266,6 +268,7 @@ export async function listCatalog(city: string): Promise<CatalogListItem[]> {
     const meta = asJson<DatasetMeta>(row.meta);
     const entry = row.fields ? asJson<StoredEntry>(row.fields) : null;
     return {
+      city,
       sourceId: String(row.source_id),
       title: meta.title,
       suggestedTitle: entry?.suggested_title ?? null,
@@ -276,6 +279,7 @@ export async function listCatalog(city: string): Promise<CatalogListItem[]> {
       flags: row.flags ? asJson<Flag[]>(row.flags) : metadataFlags(meta),
       dataUpdatedAt: meta.dataUpdatedAt,
       sourceUrl: meta.sourceUrl,
+      category: meta.category ?? null,
     };
   });
   // Duplicate titles are visible from the listing alone, so flag them for every dataset.
@@ -309,9 +313,54 @@ export async function status(city: string) {
     harvest: h ? { harvested: Number(h.harvested), total: h.total === null ? null : Number(h.total), done: Boolean(h.done) } : null,
     cataloged: items.filter((i) => i.cataloged).length,
     profiled: items.filter((i) => i.profiled).length,
-    withoutCityDescription: items.filter((i) => !i.cityDescription).length,
+    // No description, or one that only repeats the title.
+    missingDescription: items.filter((i) => i.flags.some((f) => f.kind === "undocumented")).length,
     flagged: items.filter((i) => i.flags.length).length,
     flagCounts,
     links: Number(linkRows[0]?.n ?? 0),
   };
+}
+
+/** Every dataset across the sources a city name covers (see sourcesFor). */
+export async function listPlace(key: string): Promise<CatalogListItem[]> {
+  const out: CatalogListItem[] = [];
+  for (const p of sourcesFor(key)) out.push(...(await listCatalog(p.city)));
+  return out;
+}
+
+/** Progress for a city name: one source's status, or the sum of a city's sources. */
+export async function placeStatus(key: string) {
+  const parts: (Awaited<ReturnType<typeof status>> & { source: string; label: string })[] = [];
+  for (const p of sourcesFor(key)) parts.push({ source: p.city, label: p.sourceLabel, ...(await status(p.city)) });
+  if (parts.length === 1) return parts[0];
+  const sum = (k: "datasets" | "cataloged" | "profiled" | "missingDescription" | "flagged" | "links") => parts.reduce((n, p) => n + p[k], 0);
+  const flagCounts: Record<string, number> = {};
+  for (const p of parts) for (const [k, v] of Object.entries(p.flagCounts)) flagCounts[k] = (flagCounts[k] ?? 0) + v;
+  return {
+    city: key,
+    datasets: sum("datasets"),
+    cataloged: sum("cataloged"),
+    profiled: sum("profiled"),
+    missingDescription: sum("missingDescription"),
+    flagged: sum("flagged"),
+    flagCounts,
+    links: sum("links"),
+    sources: parts,
+  };
+}
+
+/**
+ * Which source holds a dataset, given a city name that may cover several. Looks for the id
+ * in saved records first, then goes by the shape of the id (Junar ids start "dataviews-"
+ * or "datasets-").
+ */
+export async function resolveSource(key: string, sourceId: string): Promise<string> {
+  const sources = sourcesFor(key);
+  if (sources.length === 1) return sources[0].city;
+  const q = await db();
+  const rows = await q(`select city from datasets where source_id = $1 and city = any($2::text[])`, [sourceId, sources.map((p) => p.city)]);
+  if (rows[0]) return String(rows[0].city);
+  const junarShape = /^(dataviews|datasets)-\d+$/.test(sourceId);
+  const byShape = sources.find((p) => (p.platform === "junar") === junarShape);
+  return (byShape ?? sources[0]).city;
 }
