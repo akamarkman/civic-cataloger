@@ -83,6 +83,11 @@ export function sourcesFor(key: string): Portal[] {
   return [getPortal(k)];
 }
 
+/** The name to show for one source: its alias when its own slug is also its city's name. */
+export function sourceName(city: string): string {
+  return Object.entries(SOURCE_ALIASES).find(([, target]) => target === city)?.[0] ?? city;
+}
+
 /** Every name a tool accepts for a city or a source. */
 export function cityNames(): string[] {
   return [...PLACES.map((p) => p.key), ...PORTALS.filter((p) => !PLACES.some((pl) => pl.key === p.city)).map((p) => p.city), ...Object.keys(SOURCE_ALIASES)];

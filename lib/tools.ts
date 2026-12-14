@@ -16,7 +16,7 @@ import {
 } from "./catalog";
 import { db } from "./db";
 import { toDcat, toMarcCollection, toMarkdown } from "./export";
-import { PLACES, PORTALS, cityNames, getPortal, sourcesFor } from "./portals";
+import { PLACES, PORTALS, cityNames, getPortal, sourceName, sourcesFor } from "./portals";
 import { cleanDescription, queryWords, relatedWords, searchSaved, shorten } from "./search";
 
 const INTRO = `Civic Cataloger gives you one set of tools over city open-data portals that run on different platforms (Socrata, CKAN, ArcGIS, Junar), plus a permanent catalog that AI sessions write as they work.
@@ -93,7 +93,7 @@ async function cityOverview(key: string) {
     city: key,
     name: place?.name ?? sources[0].name,
     sources: sources.map((p) => ({
-      source: p.city,
+      source: sourceName(p.city),
       label: p.sourceLabel,
       platform: p.platform,
       homepage: p.homepage,
@@ -150,7 +150,7 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
           cities.push({
             city: place.key,
             name: place.name,
-            sources: place.sources.map((p) => ({ source: p.city === place.key && place.sources.length > 1 ? "palo-alto-portal" : p.city, label: p.sourceLabel, platform: p.platform, homepage: p.homepage, notes: p.notes ?? null })),
+            sources: place.sources.map((p) => ({ source: sourceName(p.city), label: p.sourceLabel, platform: p.platform, homepage: p.homepage, notes: p.notes ?? null })),
             catalog: await placeStatus(place.key),
           });
         }

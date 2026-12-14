@@ -67,7 +67,7 @@ test("a dataset id under a two-source city goes to the source that holds it", as
 test("city totals add up their sources, and a description that is missing counts as missing", async () => {
   const s = await catalog.placeStatus("palo-alto");
   expect(s).toMatchObject({ datasets: 3, cataloged: 1, missingDescription: 1 });
-  expect("sources" in s && s.sources.map((p) => p.source)).toEqual(["palo-alto", "palo-alto-gis"]);
+  expect("sources" in s && s.sources.map((p) => p.source)).toEqual(["palo-alto-portal", "palo-alto-gis"]);
 });
 
 test("portal boilerplate is stripped from city descriptions", () => {

@@ -1,6 +1,6 @@
 import { adapterFor } from "./adapters";
 import { db } from "./db";
-import { getPortal, sourcesFor } from "./portals";
+import { getPortal, sourceName, sourcesFor } from "./portals";
 import { type Flag, type Profile, metadataFlags, profileDataset, titleKey } from "./quality";
 import type { DatasetMeta, FetchedDataset } from "./types";
 
@@ -331,7 +331,7 @@ export async function listPlace(key: string): Promise<CatalogListItem[]> {
 /** Progress for a city name: one source's status, or the sum of a city's sources. */
 export async function placeStatus(key: string) {
   const parts: (Awaited<ReturnType<typeof status>> & { source: string; label: string })[] = [];
-  for (const p of sourcesFor(key)) parts.push({ source: p.city, label: p.sourceLabel, ...(await status(p.city)) });
+  for (const p of sourcesFor(key)) parts.push({ source: sourceName(p.city), label: p.sourceLabel, ...(await status(p.city)) });
   if (parts.length === 1) return parts[0];
   const sum = (k: "datasets" | "cataloged" | "profiled" | "missingDescription" | "flagged" | "links") => parts.reduce((n, p) => n + p[k], 0);
   const flagCounts: Record<string, number> = {};
