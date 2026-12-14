@@ -244,8 +244,9 @@ export const junar: Adapter = {
   },
 
   async rows(_portal, meta, { limit, filter }) {
-    const { body, requestUrl } = await invoke(meta, { limit, page: 0, filter0: filter });
-    return { rows: table(body).rows, requestUrl };
+    // The portal counts its header line as one of the rows it returns.
+    const { body, requestUrl } = await invoke(meta, { limit: limit + 1, page: 0, filter0: filter });
+    return { rows: table(body).rows.slice(0, limit), requestUrl };
   },
 
   async count(_portal, meta, filter) {
