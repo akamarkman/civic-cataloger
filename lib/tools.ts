@@ -351,6 +351,7 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
         fields: z.array(z.string()).optional().describe("Field names to return; omit for all."),
         order: z.string().optional().describe("Socrata/ArcGIS order clause, e.g. 'TS DESC'."),
         limit: z.number().int().min(1).max(1000).default(50),
+        offset: z.number().int().min(0).default(0).describe("Rows to skip, for reading past the first 1000: offset 1000 with limit 1000 gives rows 1001-2000."),
         layer: z.number().int().optional().describe("ArcGIS only: layer number when a service has several."),
         count_only: z.boolean().default(false).describe("Return only the number of matching rows."),
         group_by: z
@@ -360,7 +361,7 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ city: c, id, filter, fields, order, limit, layer, count_only, group_by }) => {
+    async ({ city: c, id, filter, fields, order, limit, offset, layer, count_only, group_by }) => {
       try {
         const source = await resolveSource(c, id);
         const portal = getPortal(source);
@@ -370,8 +371,8 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
         if (group_by && portal.platform !== "socrata") {
           return failure(new Error(`group_by works on Socrata portals only; this dataset is on ${portal.platform}. Use count_only with a filter per value instead.`));
         }
-        const result = await adapter.rows(portal, meta, { limit, filter, fields, order, layer, groupBy: group_by });
-        return text({ title: meta.title, sourceUrl: meta.sourceUrl, requestUrl: result.requestUrl, rowCount: result.rows.length, rows: result.rows });
+        const result = await adapter.rows(portal, meta, { limit, offset, filter, fields, order, layer, groupBy: group_by });
+        return text({ title: meta.title, sourceUrl: meta.sourceUrl, requestUrl: result.requestUrl, offset, rowCount: result.rows.length, rows: result.rows });
       } catch (e) {
         return failure(e);
       }

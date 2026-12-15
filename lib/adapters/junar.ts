@@ -243,20 +243,25 @@ export const junar: Adapter = {
     return { meta: { ...meta, columns }, raw: { guid, revision, page: url, firstRows: sample } };
   },
 
-  async rows(_portal, meta, { limit, filter }) {
+  async rows(_portal, meta, { limit, filter, offset = 0 }) {
     // The portal returns at most 100 rows a page, one of them its header, and page N starts
-    // at data row N * (page size - 1). Larger requests walk the pages.
-    const pageSize = Math.min(limit + 1, 100);
+    // at data row N * (page size - 1). Larger requests, and requests past the first rows, walk the pages.
+    const pageSize = offset > 0 ? 100 : Math.min(limit + 1, 100);
+    const perPage = pageSize - 1;
+    const firstPage = Math.floor(offset / perPage);
+    let skip = offset % perPage;
     const rows: Record<string, unknown>[] = [];
     let firstUrl = "";
-    for (let page = 0; rows.length < limit; page++) {
+    for (let page = firstPage; rows.length < limit && page - firstPage <= 60; page++) {
       const { body, requestUrl } = await invoke(meta, { limit: pageSize, page, filter0: filter });
       if (!firstUrl) firstUrl = requestUrl;
       const got = table(body).rows;
-      rows.push(...got);
-      if (got.length < pageSize - 1 || page > 60) break;
+      rows.push(...got.slice(skip));
+      skip = 0;
+      if (got.length < perPage) break;
     }
-    return { rows: rows.slice(0, limit), requestUrl: firstUrl + (limit > 99 ? " (and following pages)" : "") };
+    const walked = (offset % perPage) + limit > perPage;
+    return { rows: rows.slice(0, limit), requestUrl: firstUrl + (walked ? " (and following pages)" : "") };
   },
 
   async count(_portal, meta, filter) {

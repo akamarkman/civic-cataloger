@@ -126,10 +126,11 @@ export const ckan: Adapter = {
     return { meta: toMeta(portal, pkg, columns), raw: { package: pkg, datastoreFields: fields } };
   },
 
-  async rows(portal, meta, { limit, filter, fields }) {
+  async rows(portal, meta, { limit, filter, fields, offset }) {
     const requestUrl = api(portal, "datastore_search", {
       resource_id: resourceId(meta),
       limit,
+      offset: offset || undefined,
       q: filter,
       fields: fields?.length ? fields.join(",") : undefined,
     });

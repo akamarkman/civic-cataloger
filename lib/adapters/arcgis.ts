@@ -135,12 +135,13 @@ export const arcgis: Adapter = {
     return { meta: toMeta(portal, item, layer, service), raw: { item, service, layer } };
   },
 
-  async rows(_portal, meta, { limit, filter, fields, order, layer }) {
+  async rows(_portal, meta, { limit, filter, fields, order, layer, offset }) {
     const requestUrl = withParams(`${layerUrl(meta, layer)}/query`, {
       where: filter || "1=1",
       outFields: fields?.length ? fields.join(",") : "*",
       orderByFields: order,
       resultRecordCount: limit,
+      resultOffset: offset || undefined,
       returnGeometry: "false",
       f: "json",
     });
