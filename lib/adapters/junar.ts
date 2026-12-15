@@ -203,6 +203,38 @@ async function invoke(meta: DatasetMeta, params: Record<string, string | number 
   return { body, requestUrl };
 }
 
+/**
+ * Which data rows a page holds. The portal's page N (size L, header included) holds rows
+ * N*L-1 to N*L+L-3 from page 1 on, and rows 0 to L-2 on page 0, so row N*L-2 (N >= 2) is on no page.
+ */
+export function pageSpan(page: number, size: number): [number, number] {
+  const start = page === 0 ? 0 : page * size - 1;
+  return [start, start + size - 2];
+}
+
+/** The page of this size that holds the row, or null when the row falls in a gap. */
+export function pageFor(index: number, size: number): number | null {
+  const page = index < size - 1 ? 0 : Math.floor((index + 1) / size);
+  const [start, end] = pageSpan(page, size);
+  return index >= start && index <= end ? page : null;
+}
+
+/** One row by position, read with a small page size whose gaps fall elsewhere. */
+async function rowAt(meta: DatasetMeta, index: number, filter?: string) {
+  for (const size of [7, 9, 11, 13]) {
+    const page = pageFor(index, size);
+    if (page === null) continue;
+    const { body } = await invoke(meta, { limit: size, page, filter0: filter });
+    return { row: table(body).rows[index - pageSpan(page, size)[0]] ?? null, total: totalRows(body) };
+  }
+  return { row: null, total: Infinity };
+}
+
+/** Data rows in the table; the portal's figure counts the header line too (2159 for the 2158-row pavement table). */
+function totalRows(body: JunarTable) {
+  return body.fLength == null ? Infinity : Math.max(0, body.fLength - 1);
+}
+
 export const junar: Adapter = {
   async search(portal, query, limit) {
     const html = await fetchTextRetry(withParams(`${portal.endpoint}/search/`, { q: query }));
@@ -244,31 +276,39 @@ export const junar: Adapter = {
   },
 
   async rows(_portal, meta, { limit, filter, offset = 0 }) {
-    // The portal returns at most 100 rows a page, one of them its header, and page N starts
-    // at data row N * (page size - 1). Larger requests, and requests past the first rows, walk the pages.
-    const pageSize = offset > 0 ? 100 : Math.min(limit + 1, 100);
-    const perPage = pageSize - 1;
-    const firstPage = Math.floor(offset / perPage);
-    let skip = offset % perPage;
     const rows: Record<string, unknown>[] = [];
     let firstUrl = "";
-    for (let page = firstPage; rows.length < limit && page - firstPage <= 60; page++) {
-      const { body, requestUrl } = await invoke(meta, { limit: pageSize, page, filter0: filter });
+    let total = Infinity;
+    // Read through pages of up to 99 rows; the portal never returns the row just before page 2, 3, ...,
+    // so each of those is fetched on its own (see pageSpan). Past the end it repeats rows, so stop at its total.
+    for (let index = offset; rows.length < limit && index < total; ) {
+      const size = Math.min(100, limit + 1);
+      const page = pageFor(index, size);
+      if (page === null) {
+        const found = await rowAt(meta, index, filter);
+        total = Math.min(total, found.total);
+        if (!found.row || index >= total) break;
+        rows.push(found.row);
+        index++;
+        continue;
+      }
+      const { body, requestUrl } = await invoke(meta, { limit: size, page, filter0: filter });
       if (!firstUrl) firstUrl = requestUrl;
+      total = Math.min(total, totalRows(body));
       const got = table(body).rows;
-      rows.push(...got.slice(skip));
-      skip = 0;
-      if (got.length < perPage) break;
+      const [start] = pageSpan(page, size);
+      rows.push(...got.slice(index - start, Math.max(0, total - start)));
+      if (got.length < size - 1) break;
+      index = start + got.length;
     }
-    const walked = (offset % perPage) + limit > perPage;
+    const walked = limit > 99 || offset > 0;
     return { rows: rows.slice(0, limit), requestUrl: firstUrl + (walked ? " (and following pages)" : "") };
   },
 
   async count(_portal, meta, filter) {
     if (!meta.apiUrl) return null;
     const { body } = await invoke(meta, { limit: 1, page: 0, filter0: filter });
-    if (body.fLength == null) return null;
-    // With a filter the portal's total includes the header line.
-    return filter ? Math.max(0, body.fLength - 1) : body.fLength;
+    const total = totalRows(body);
+    return Number.isFinite(total) ? total : null;
   },
 };
