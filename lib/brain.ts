@@ -1,0 +1,237 @@
+/**
+ * The answer brain: one function both doors call (the text line and the web box on the
+ * companion page). An open model on Nebius Token Factory picks which read-only catalog tools
+ * to run; the tools are the same ones the MCP server exposes, called in-process. The source
+ * link in a reply is added here from the tool results, never written by the model, so a reply
+ * cannot cite a link that does not exist.
+ */
+import { z } from "zod";
+import { PLACES } from "./portals";
+import { registerTools } from "./tools";
+
+type ToolHandler = (args: Record<string, unknown>) => Promise<{ content: { type: string; text: string }[]; isError?: boolean }>;
+interface CollectedTool { description: string; schema: z.ZodType; handler: ToolHandler }
+
+/** The tools the brain may use: reading only, and only the ones an answer needs. */
+const BRAIN_TOOLS = ["search_datasets", "get_dataset", "query_dataset", "city_overview"] as const;
+
+let collected: Map<string, CollectedTool> | undefined;
+
+/** Registers the MCP tools on a stand-in server that only keeps their handlers. */
+function tools(): Map<string, CollectedTool> {
+  if (collected) return collected;
+  const found = new Map<string, CollectedTool>();
+  const stub = {
+    registerTool(name: string, config: { description?: string; inputSchema: z.ZodType }, handler: ToolHandler) {
+      found.set(name, { description: config.description ?? "", schema: config.inputSchema, handler });
+    },
+    registerPrompt() {},
+    registerResource() {},
+  };
+  registerTools(stub as unknown as Parameters<typeof registerTools>[0], { canWrite: false });
+  collected = found;
+  return found;
+}
+
+export function toolDefinitions() {
+  return BRAIN_TOOLS.map((name) => {
+    const t = tools().get(name);
+    if (!t) throw new Error(`Tool ${name} is not registered`);
+    const parameters = z.toJSONSchema(t.schema, { io: "input" }) as Record<string, unknown>;
+    delete parameters.$schema;
+    return { type: "function" as const, function: { name, description: t.description, parameters } };
+  });
+}
+
+export interface Turn { role: "user" | "assistant"; text: string }
+export interface Source { title: string; url: string; requestUrl?: string }
+export interface BrainResult {
+  reply: string;
+  sources: Source[];
+  city: string | null;
+  model: string;
+  latencyMs: number;
+  modelMs: number;
+  tokensPerSec: number | null;
+  toolCalls: { name: string; args: Record<string, unknown>; ok: boolean }[];
+}
+
+const MAX_MODEL_CALLS = 5;
+const DEADLINE_MS = 12000;
+const MAX_TOOL_RESULT = 6000;
+export const MAX_REPLY = 320;
+
+function systemPrompt(city: string | null): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const places = PLACES.map((p) => `${p.key} (${p.name})`).join("; ");
+  return `You are Civic Cataloger, answering questions about San Francisco Bay Area cities' open data by text message. Today is ${today}.
+
+Places you can look up (pass the key): ${places}.
+${city ? `The conversation so far is about: ${city}. Use it when the question names no place.` : "If the question names no place and none was discussed, ask which city in one short sentence."}
+
+How to work: search_datasets to find the dataset, get_dataset only when you need column names, then query_dataset for the actual number (count_only for counts, group_by for "most common" on Socrata places). Use as few tool calls as possible. Never guess a number: every number in your reply must come from a tool result in this conversation.
+
+How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found.`;
+}
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string | null;
+  tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
+}
+
+interface Completion {
+  choices: { message: ChatMessage; finish_reason: string }[];
+  usage?: { completion_tokens?: number };
+}
+
+export interface ModelClient {
+  model: string;
+  complete(messages: ChatMessage[], withTools: boolean, timeoutMs: number): Promise<Completion>;
+}
+
+/** Nebius Token Factory, OpenAI-compatible chat completions. Key and model come from env. */
+export function nebiusClient(): ModelClient {
+  const key = process.env.NEBIUS_API_KEY;
+  const model = process.env.NEBIUS_MODEL_ID;
+  const base = process.env.NEBIUS_BASE_URL || "https://api.tokenfactory.nebius.com/v1";
+  if (!key || !model) throw new Error("NEBIUS_API_KEY and NEBIUS_MODEL_ID must be set");
+  return {
+    model,
+    async complete(messages, withTools, timeoutMs) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.max(timeoutMs, 1000));
+      try {
+        const response = await fetch(`${base}/chat/completions`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            messages,
+            temperature: 0,
+            max_tokens: 600,
+            ...(withTools ? { tools: toolDefinitions(), tool_choice: "auto" } : {}),
+          }),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Nebius answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
+        return (await response.json()) as Completion;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
+}
+
+/** Pulls dataset links out of a tool result, so the reply can cite what was actually read. */
+function sourcesFrom(name: string, result: unknown): Source[] {
+  if (!result || typeof result !== "object") return [];
+  const r = result as Record<string, unknown>;
+  if (name === "query_dataset" && typeof r.sourceUrl === "string") {
+    return [{ title: String(r.title ?? "Dataset"), url: r.sourceUrl, requestUrl: typeof r.requestUrl === "string" ? r.requestUrl : undefined }];
+  }
+  return [];
+}
+
+function clip(text: string, n: number): string {
+  return text.length <= n ? text : `${text.slice(0, n)}... [cut, ${text.length} characters]`;
+}
+
+/** Removes links and markdown a model adds despite instructions; the real link is appended by code. */
+export function cleanReply(text: string): string {
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[*_`#]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function composeReply(answer: string, sources: Source[]): string {
+  const link = sources.length ? sources[sources.length - 1].url : "";
+  const room = MAX_REPLY - (link ? link.length + 9 : 0);
+  const body = answer.length > room ? `${answer.slice(0, room - 1).replace(/\s+\S*$/, "")}...` : answer;
+  return link ? `${body}\nSource: ${link}` : body;
+}
+
+/**
+ * Answers one message. `history` is the conversation so far (already redacted), oldest first;
+ * `city` the place it is about, if known.
+ */
+export async function answer(message: string, history: Turn[], city: string | null, client: ModelClient = nebiusClient()): Promise<BrainResult> {
+  const started = Date.now();
+  const messages: ChatMessage[] = [
+    { role: "system", content: systemPrompt(city) },
+    ...history.map((t) => ({ role: t.role, content: t.text }) as ChatMessage),
+    { role: "user", content: message },
+  ];
+  const sources: Source[] = [];
+  const toolCalls: BrainResult["toolCalls"] = [];
+  let currentCity = city;
+  let modelMs = 0;
+  let outputTokens = 0;
+  let finalText = "";
+
+  for (let call = 0; call < MAX_MODEL_CALLS; call++) {
+    const left = DEADLINE_MS - (Date.now() - started);
+    const lastChance = call === MAX_MODEL_CALLS - 1 || left < 3500;
+    if (lastChance) {
+      messages.push({ role: "user", content: "Answer now in one short message from what the tools returned; no more tool calls." });
+    }
+    const t0 = Date.now();
+    const completion = await client.complete(messages, !lastChance, lastChance ? Math.max(left, 4000) : left);
+    modelMs += Date.now() - t0;
+    outputTokens += completion.usage?.completion_tokens ?? 0;
+    const msg = completion.choices[0]?.message;
+    if (!msg) break;
+    const calls = msg.tool_calls ?? [];
+    if (!calls.length || lastChance) {
+      finalText = msg.content ?? "";
+      break;
+    }
+    messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: calls });
+    const results = await Promise.all(
+      calls.map(async (c) => {
+        let args: Record<string, unknown> = {};
+        let output: string;
+        let ok = false;
+        try {
+          args = JSON.parse(c.function.arguments || "{}");
+          const tool = BRAIN_TOOLS.includes(c.function.name as (typeof BRAIN_TOOLS)[number]) ? tools().get(c.function.name) : undefined;
+          if (!tool) throw new Error(`Unknown tool ${c.function.name}`);
+          const parsed = tool.schema.parse(args) as Record<string, unknown>;
+          const result = await tool.handler(parsed);
+          output = result.content.map((x) => x.text).join("\n");
+          ok = !result.isError;
+          if (ok) {
+            try {
+              sources.push(...sourcesFrom(c.function.name, JSON.parse(output)));
+            } catch {
+              /* not JSON: no link to take */
+            }
+            if (typeof parsed.city === "string") currentCity = parsed.city;
+          }
+        } catch (e) {
+          output = `Error: ${(e as Error).message}`;
+        }
+        toolCalls.push({ name: c.function.name, args, ok });
+        return { role: "tool" as const, tool_call_id: c.id, content: clip(output, MAX_TOOL_RESULT) };
+      }),
+    );
+    messages.push(...results);
+  }
+
+  const cleaned = cleanReply(finalText) || "Sorry, I could not work that out in time. Try naming the city and the topic, e.g. \"street trees in San Francisco\".";
+  return {
+    reply: composeReply(cleaned, sources),
+    sources,
+    city: currentCity,
+    model: client.model,
+    latencyMs: Date.now() - started,
+    modelMs,
+    tokensPerSec: modelMs > 0 && outputTokens > 0 ? Math.round((outputTokens / modelMs) * 1000) : null,
+    toolCalls,
+  };
+}

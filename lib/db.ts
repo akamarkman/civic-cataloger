@@ -75,6 +75,28 @@ create table if not exists benchmark_runs (
   answered integer not null,
   created_at timestamptz not null default now()
 );
+create table if not exists conversations (
+  id text primary key,
+  channel text not null,
+  city text,
+  updated_at timestamptz not null default now()
+);
+create table if not exists turns (
+  id serial primary key,
+  conversation text not null,
+  channel text not null,
+  role text not null,
+  text text not null,
+  model text,
+  latency_ms integer,
+  tokens_per_sec real,
+  created_at timestamptz not null default now()
+);
+create index if not exists turns_conversation on turns (conversation, id);
+create table if not exists webhook_events (
+  event_id text primary key,
+  received_at timestamptz not null default now()
+);
 -- One-time move (2026-12-13): "palo-alto" was the ArcGIS map data before the city's Junar
 -- portal took that name. Moves earlier ArcGIS records to "palo-alto-gis", a no-op afterwards.
 delete from harvest_state where city = 'palo-alto' and exists (select 1 from datasets where city = 'palo-alto' and platform = 'arcgis');
