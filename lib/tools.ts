@@ -367,12 +367,28 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
         const portal = getPortal(source);
         const meta = await completeMeta(source, id);
         const adapter = adapterFor(portal.platform);
-        if (count_only) return text({ title: meta.title, sourceUrl: meta.sourceUrl, filter: filter ?? null, count: await adapter.count(portal, meta, filter) });
+        if (count_only) {
+          return text({
+            title: meta.title,
+            sourceUrl: meta.sourceUrl,
+            dataUpdatedAt: meta.dataUpdatedAt ?? null,
+            filter: filter ?? null,
+            count: await adapter.count(portal, meta, filter),
+          });
+        }
         if (group_by && portal.platform !== "socrata") {
           return failure(new Error(`group_by works on Socrata portals only; this dataset is on ${portal.platform}. Use count_only with a filter per value instead.`));
         }
         const result = await adapter.rows(portal, meta, { limit, offset, filter, fields, order, layer, groupBy: group_by });
-        return text({ title: meta.title, sourceUrl: meta.sourceUrl, requestUrl: result.requestUrl, offset, rowCount: result.rows.length, rows: result.rows });
+        return text({
+          title: meta.title,
+          sourceUrl: meta.sourceUrl,
+          dataUpdatedAt: meta.dataUpdatedAt ?? null,
+          requestUrl: result.requestUrl,
+          offset,
+          rowCount: result.rows.length,
+          rows: result.rows,
+        });
       } catch (e) {
         return failure(e);
       }

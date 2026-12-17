@@ -6,6 +6,7 @@ interface Source {
   title: string;
   url: string;
   requestUrl?: string;
+  updatedAt?: string | null;
 }
 
 interface Exchange {
@@ -14,6 +15,7 @@ interface Exchange {
   sources?: Source[];
   error?: string;
   latencyMs?: number | null;
+  progress?: string[];
 }
 
 interface Turn {
@@ -100,6 +102,13 @@ const CITY_DRAWERS: Array<{ label: string; prompt?: string; href?: string }> = [
 function splitReply(reply: string): { body: string; link: string | null } {
   const m = /\nSource: (\S+)$/.exec(reply);
   return m ? { body: reply.slice(0, m.index), link: m[1] } : { body: reply, link: null };
+}
+
+function formatUpdatedDate(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 function shortModelName(model: string | null | undefined): string {
@@ -253,16 +262,27 @@ export default function AskBox({
     setMenuOpen(false);
     setBusy(true);
     setDraft("");
-    setThread((t) => [...t, { question: q }]);
+    setThread((t) => [...t, { question: q, progress: ["Connecting to open data catalog..."] }]);
 
-    try {
-      const r = await fetch("/api/brain", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: q, conversation: activeConv }),
-      });
-      const b = await r.json();
-      if (!r.ok) throw new Error(b.error ?? `Error ${r.status}`);
+    const appendProgress = (label: string) => {
+      if (!label) return;
+      setThread((t) =>
+        t.map((x, i) => {
+          if (i !== t.length - 1) return x;
+          const prev = x.progress ?? [];
+          if (prev[prev.length - 1] === label) return x;
+          return { ...x, progress: [...prev, label] };
+        }),
+      );
+    };
+
+    const applyDone = (b: {
+      reply?: string;
+      sources?: Source[];
+      model?: string | null;
+      latencyMs?: number | null;
+      tokensPerSec?: number | null;
+    }) => {
       setThread((t) =>
         t.map((x, i) =>
           i === t.length - 1
@@ -271,9 +291,56 @@ export default function AskBox({
         ),
       );
       if (b.model && b.latencyMs) {
-        setBadge({ model: b.model, latencyMs: b.latencyMs, tokensPerSec: b.tokensPerSec });
+        setBadge({ model: b.model, latencyMs: b.latencyMs, tokensPerSec: b.tokensPerSec ?? null });
       }
       void loadTurns();
+    };
+
+    try {
+      const r = await fetch("/api/brain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify({ message: q, conversation: activeConv, stream: true }),
+      });
+
+      const contentType = r.headers.get("content-type") ?? "";
+      if (r.ok && contentType.includes("text/event-stream") && r.body) {
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let finished = false;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const chunks = buffer.split("\n\n");
+          buffer = chunks.pop() ?? "";
+          for (const chunk of chunks) {
+            let eventName = "message";
+            let dataStr = "";
+            for (const line of chunk.split("\n")) {
+              if (line.startsWith("event:")) eventName = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+            }
+            if (!dataStr) continue;
+            const payload = JSON.parse(dataStr);
+            if (eventName === "progress" && typeof payload.label === "string") {
+              appendProgress(payload.label);
+            } else if (eventName === "done") {
+              applyDone(payload);
+              finished = true;
+            } else if (eventName === "error") {
+              throw new Error(payload.error ?? "Lookup failed");
+            }
+          }
+        }
+        if (!finished) throw new Error("Connection ended before answer arrived");
+      } else {
+        const b = await r.json();
+        if (!r.ok) throw new Error(b.error ?? `Error ${r.status}`);
+        applyDone(b);
+      }
     } catch (e) {
       setThread((t) =>
         t.map((x, i) =>
@@ -457,7 +524,10 @@ export default function AskBox({
 
                 {thread.map((x, i) => {
                   const { body, link } = x.reply ? splitReply(x.reply) : { body: "", link: null };
-                  const sourceTitle = x.sources?.[x.sources.length - 1]?.title ?? link;
+                  const lastSource = x.sources?.[x.sources.length - 1];
+                  const sourceTitle = lastSource?.title ?? link;
+                  const updatedLabel = formatUpdatedDate(lastSource?.updatedAt);
+                  const steps = x.progress ?? ["Looking it up in the city's open data..."];
                   return (
                     <React.Fragment key={i}>
                       <div className="cc-msg-user">{x.question}</div>
@@ -465,7 +535,7 @@ export default function AskBox({
                         {x.reply ? (
                           <>
                             <div>{body}</div>
-                            {(link || x.latencyMs) && (
+                            {(link || updatedLabel || x.latencyMs) && (
                               <div className="cc-msg-source">
                                 {link && (
                                   <>
@@ -475,9 +545,15 @@ export default function AskBox({
                                     </a>
                                   </>
                                 )}
+                                {updatedLabel && (
+                                  <span className="cc-msg-updated">
+                                    {link ? " · " : ""}
+                                    Updated {updatedLabel}
+                                  </span>
+                                )}
                                 {x.latencyMs ? (
                                   <span>
-                                    {link ? " · " : ""}
+                                    {link || updatedLabel ? " · " : ""}
                                     {(x.latencyMs / 1000).toFixed(1)} s
                                   </span>
                                 ) : null}
@@ -489,7 +565,19 @@ export default function AskBox({
                             Could not answer ({x.error}). Your question is back in the box — press Ask to try again.
                           </div>
                         ) : (
-                          <div className="cc-msg-loading">Looking it up in the city&apos;s open data...</div>
+                          <ol className="cc-progress-list" aria-label="Lookup progress">
+                            {steps.map((label, idx) => {
+                              const isCurrent = idx === steps.length - 1;
+                              return (
+                                <li key={`${idx}-${label}`} className={isCurrent ? "cc-progress-item active" : "cc-progress-item done"}>
+                                  <span className="cc-progress-marker" aria-hidden="true">
+                                    {isCurrent ? <span className="cc-progress-dot" /> : "✓"}
+                                  </span>
+                                  <span>{label}</span>
+                                </li>
+                              );
+                            })}
+                          </ol>
                         )}
                       </div>
                     </React.Fragment>

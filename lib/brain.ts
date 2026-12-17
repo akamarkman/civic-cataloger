@@ -44,7 +44,8 @@ export function toolDefinitions() {
 }
 
 export interface Turn { role: "user" | "assistant"; text: string }
-export interface Source { title: string; url: string; requestUrl?: string }
+export interface Source { title: string; url: string; requestUrl?: string; updatedAt?: string | null }
+export interface ProgressEvent { step: string; label: string }
 export interface BrainResult {
   reply: string;
   sources: Source[];
@@ -124,12 +125,43 @@ export function nebiusClient(modelId?: string): ModelClient {
   };
 }
 
-/** Pulls dataset links out of a tool result, so the reply can cite what was actually read. */
-function sourcesFrom(name: string, result: unknown): Source[] {
+function placeLabel(key: unknown): string {
+  if (typeof key !== "string" || !key) return "";
+  const found = PLACES.find((p) => p.key === key);
+  return found ? found.name.replace(/, CA$/, "") : key;
+}
+
+function progressForTool(name: string, args: Record<string, unknown>): ProgressEvent {
+  const place = placeLabel(args.city);
+  const query = typeof args.query === "string" && args.query.trim() ? args.query.trim().slice(0, 48) : "";
+  if (name === "search_datasets") {
+    const scope = place ? `${place} open data` : "Bay Area open data";
+    return { step: "search", label: query ? `Searching ${scope} for "${query}"...` : `Searching ${scope}...` };
+  }
+  if (name === "city_overview") {
+    return { step: "overview", label: place ? `Checking datasets for ${place}...` : "Checking city dataset list..." };
+  }
+  if (name === "get_dataset") {
+    return { step: "schema", label: place ? `Reading ${place} dataset fields...` : "Reading dataset fields..." };
+  }
+  if (name === "query_dataset") {
+    const scope = place ? `${place} records` : "live city records";
+    return { step: "query", label: args.filter ? `Filtering and querying ${scope}...` : `Querying ${scope}...` };
+  }
+  return { step: "lookup", label: "Checking open data..." };
+}
+
+/** Pulls dataset links and last-updated dates out of a tool result, so the reply can cite what was actually read. */
+export function sourcesFrom(name: string, result: unknown): Source[] {
   if (!result || typeof result !== "object") return [];
   const r = result as Record<string, unknown>;
   if (name === "query_dataset" && typeof r.sourceUrl === "string") {
-    return [{ title: String(r.title ?? "Dataset"), url: r.sourceUrl, requestUrl: typeof r.requestUrl === "string" ? r.requestUrl : undefined }];
+    return [{
+      title: String(r.title ?? "Dataset"),
+      url: r.sourceUrl,
+      requestUrl: typeof r.requestUrl === "string" ? r.requestUrl : undefined,
+      updatedAt: typeof r.dataUpdatedAt === "string" && r.dataUpdatedAt.trim() ? r.dataUpdatedAt : null,
+    }];
   }
   return [];
 }
@@ -160,8 +192,15 @@ export function composeReply(answer: string, sources: Source[]): string {
  * Answers one message. `history` is the conversation so far (already redacted), oldest first;
  * `city` the place it is about, if known.
  */
-export async function answer(message: string, history: Turn[], city: string | null, client: ModelClient = nebiusClient()): Promise<BrainResult> {
+export async function answer(
+  message: string,
+  history: Turn[],
+  city: string | null,
+  client: ModelClient = nebiusClient(),
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<BrainResult> {
   const started = Date.now();
+  onProgress?.({ step: "start", label: "Understanding question & checking catalog..." });
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(city) },
     ...history.map((t) => ({ role: t.role, content: t.text }) as ChatMessage),
@@ -179,6 +218,9 @@ export async function answer(message: string, history: Turn[], city: string | nu
     const lastChance = call === MAX_MODEL_CALLS - 1 || left < 3500;
     if (lastChance) {
       messages.push({ role: "user", content: "Answer now in one short message from what the tools returned; no more tool calls." });
+    }
+    if (call > 0 && sources.length > 0) {
+      onProgress?.({ step: "compose", label: "Checking numbers & writing cited answer..." });
     }
     const t0 = Date.now();
     const completion = await client.complete(messages, !lastChance, lastChance ? Math.max(left, 4000) : left);
@@ -202,12 +244,17 @@ export async function answer(message: string, history: Turn[], city: string | nu
           const tool = BRAIN_TOOLS.includes(c.function.name as (typeof BRAIN_TOOLS)[number]) ? tools().get(c.function.name) : undefined;
           if (!tool) throw new Error(`Unknown tool ${c.function.name}`);
           const parsed = tool.schema.parse(args) as Record<string, unknown>;
+          onProgress?.(progressForTool(c.function.name, parsed));
           const result = await tool.handler(parsed);
           output = result.content.map((x) => x.text).join("\n");
           ok = !result.isError;
           if (ok) {
             try {
-              sources.push(...sourcesFrom(c.function.name, JSON.parse(output)));
+              const found = sourcesFrom(c.function.name, JSON.parse(output));
+              sources.push(...found);
+              if (found.length && found[0].title) {
+                onProgress?.({ step: "read", label: `Read ${found[0].title}` });
+              }
             } catch {
               /* not JSON: no link to take */
             }

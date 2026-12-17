@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { answer, cleanReply, composeReply, MAX_REPLY, toolDefinitions, type ModelClient } from "@/lib/brain";
+import { answer, cleanReply, composeReply, MAX_REPLY, sourcesFrom, toolDefinitions, type ModelClient, type ProgressEvent } from "@/lib/brain";
 import { hashSender, recentTurns, redact } from "@/lib/conversations";
 import { GREETING, replyTo } from "@/lib/reply";
 
@@ -43,6 +43,19 @@ describe("reply text", () => {
     expect(reply.endsWith("Source: https://data.sf.gov/d/tkzw-k3nq")).toBe(true);
     expect(reply.length).toBeLessThanOrEqual(MAX_REPLY);
   });
+  test("sourcesFrom preserves dataset last-updated date when present", () => {
+    const found = sourcesFrom("query_dataset", {
+      title: "Street Tree List",
+      sourceUrl: "https://data.sfgov.org/d/tkzw-k3nq",
+      dataUpdatedAt: "2026-12-16T08:00:00.000Z",
+    });
+    expect(found).toEqual([{
+      title: "Street Tree List",
+      url: "https://data.sfgov.org/d/tkzw-k3nq",
+      requestUrl: undefined,
+      updatedAt: "2026-12-16T08:00:00.000Z",
+    }]);
+  });
 });
 
 describe("privacy", () => {
@@ -71,6 +84,14 @@ describe("answer loop", () => {
     const result = await answer("anything", [], null, model);
     expect(model.seen.length).toBe(5);
     expect(result.toolCalls.length).toBe(4);
+  });
+  test("onProgress receives real lookup progress events", async () => {
+    const seen: ProgressEvent[] = [];
+    const model = scripted([{ content: "San Francisco has 144,734 street trees." }]);
+    const result = await answer("How many street trees?", [], "san-francisco", model, (e) => seen.push(e));
+    expect(result.reply).toContain("144,734");
+    expect(seen.length).toBeGreaterThanOrEqual(1);
+    expect(seen[0].step).toBe("start");
   });
 });
 

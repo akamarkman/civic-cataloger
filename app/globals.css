@@ -1013,6 +1013,11 @@ a {
   text-decoration: underline;
 }
 
+.cc-msg-updated {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .cc-msg-error {
   color: var(--red);
   font-size: 14px;
@@ -1021,6 +1026,62 @@ a {
 .cc-msg-loading {
   color: var(--ink-muted);
   font-style: italic;
+}
+
+.cc-progress-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.cc-progress-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-progress-item.done {
+  color: var(--ink-faint);
+}
+
+.cc-progress-item.active {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.cc-progress-marker {
+  width: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--green);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.cc-progress-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--green);
+  animation: cc-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes cc-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 .cc-chat-footer-bar {
