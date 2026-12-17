@@ -10,9 +10,15 @@ interface Source {
 }
 
 interface SubscriptionSuggestion {
-  topic: "potholes" | "illegal-dumping" | "street-cleaning" | "city-digest";
+  topic: string;
   topicLabel: string;
   suggestedCity: string | null;
+}
+
+interface TopicOption {
+  id: string;
+  label: string;
+  regional?: boolean;
 }
 
 interface DigestPreview {
@@ -56,6 +62,7 @@ interface Exchange {
   progress?: string[];
   suggestion?: SubscriptionSuggestion | null;
   suggestionDismissed?: boolean;
+  selectedTopic?: string;
   selectedCity?: string;
   selectedCadence?: "daily" | "weekly";
   submittingSub?: boolean;
@@ -257,6 +264,7 @@ export default function AskBox({
   const [menuOpen, setMenuOpen] = useState(false);
   const [convId, setConvId] = useState<string>("");
   const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const [topicOptions, setTopicOptions] = useState<TopicOption[]>([]);
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
 
   const endRef = useRef<HTMLDivElement>(null);
@@ -271,6 +279,7 @@ export default function AskBox({
       .then((d) => {
         if (!d) return;
         if (Array.isArray(d.cities)) setCityOptions(d.cities);
+        if (Array.isArray(d.topics)) setTopicOptions(d.topics);
         if (Array.isArray(d.subscriptions)) setSubscriptions(d.subscriptions);
       })
       .catch(() => {
@@ -352,6 +361,7 @@ export default function AskBox({
                 sources: b.sources,
                 latencyMs: b.latencyMs,
                 suggestion: b.suggestion ?? null,
+                selectedTopic: b.suggestion?.topic ?? "city-digest",
                 selectedCity: b.suggestion?.suggestedCity ?? "",
                 selectedCadence: "weekly",
               }
@@ -438,7 +448,7 @@ export default function AskBox({
         body: JSON.stringify({
           conversation: activeConv,
           city: item.selectedCity,
-          topic: item.suggestion.topic,
+          topic: item.selectedTopic ?? item.suggestion.topic,
           cadence: item.selectedCadence ?? "weekly",
         }),
       });
@@ -776,9 +786,48 @@ export default function AskBox({
                                 </button>
                               </div>
                               <div className="cc-sub-prompt">
-                                Want a daily or weekly alert for <strong>{x.suggestion.topicLabel}</strong>? Pick a city:
+                                Want a daily or weekly alert for{" "}
+                                <strong>
+                                  {topicOptions.find((to) => to.id === (x.selectedTopic ?? x.suggestion?.topic))?.label ??
+                                    x.suggestion.topicLabel}
+                                </strong>
+                                ? Pick a topic &amp; city:
                               </div>
                               <div className="cc-sub-controls">
+                                {topicOptions.length > 0 && (
+                                  <select
+                                    className="cc-sub-select"
+                                    aria-label="Pick an alert topic"
+                                    value={x.selectedTopic ?? x.suggestion.topic}
+                                    onChange={(e) =>
+                                      setThread((t) =>
+                                        t.map((row, idx) =>
+                                          idx === i ? { ...row, selectedTopic: e.target.value } : row,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    <optgroup label="311 & city topics">
+                                      {topicOptions
+                                        .filter((to) => !to.regional)
+                                        .map((to) => (
+                                          <option key={to.id} value={to.id}>
+                                            {to.label}
+                                          </option>
+                                        ))}
+                                    </optgroup>
+                                    <optgroup label="Bay Area hazard alerts (live)">
+                                      {topicOptions
+                                        .filter((to) => to.regional)
+                                        .map((to) => (
+                                          <option key={to.id} value={to.id}>
+                                            {to.label}
+                                          </option>
+                                        ))}
+                                    </optgroup>
+                                  </select>
+                                )}
+
                                 <select
                                   className="cc-sub-select"
                                   aria-label="Pick a city for alerts"

@@ -1,24 +1,45 @@
 /**
- * Zero-token 311 & city-data subscriptions and live digest builder.
+ * Zero-token 311, earthquake, weather-alert, and city-data subscriptions + live digest builder.
  *
  * Detecting when to suggest a subscription and generating the daily/weekly digest both run
- * directly in code against city open-data APIs and our catalog database -- zero AI tokens.
+ * directly in code against public APIs (Socrata 311, ArcGIS, USGS, NWS) and our catalog DB --
+ * zero AI tokens.
  */
 import { db } from "./db";
 import { PLACES } from "./portals";
 
-export type SubscriptionTopic = "potholes" | "illegal-dumping" | "street-cleaning" | "city-digest";
+export type SubscriptionTopic =
+  | "potholes"
+  | "illegal-dumping"
+  | "street-cleaning"
+  | "abandoned-vehicles"
+  | "encampments"
+  | "graffiti"
+  | "storm-drains"
+  | "streetlights-trees"
+  | "earthquakes"
+  | "weather-alerts"
+  | "city-digest";
+
 export type SubscriptionCadence = "daily" | "weekly";
 
 export interface TopicInfo {
   id: SubscriptionTopic;
   label: string;
+  regional?: boolean;
 }
 
 export const SUBSCRIPTION_TOPICS: TopicInfo[] = [
   { id: "potholes", label: "Potholes & road damage" },
   { id: "illegal-dumping", label: "Illegal dumping & trash" },
   { id: "street-cleaning", label: "Street & sidewalk cleaning" },
+  { id: "abandoned-vehicles", label: "Abandoned vehicles & parking" },
+  { id: "encampments", label: "Encampments" },
+  { id: "graffiti", label: "Graffiti" },
+  { id: "storm-drains", label: "Storm drains, flooding & sewers" },
+  { id: "streetlights-trees", label: "Streetlights out & fallen trees" },
+  { id: "earthquakes", label: "Bay Area earthquakes (USGS)", regional: true },
+  { id: "weather-alerts", label: "Storm, wind & flood alerts (NWS)", regional: true },
   { id: "city-digest", label: "City 311 & open-data digest" },
 ];
 
@@ -69,16 +90,30 @@ export function placeNameFor(cityKey: string): string {
   return PLACES.find((p) => p.key === cityKey)?.name.replace(/, CA$/, "") ?? cityKey;
 }
 
-/** Pure keyword detector (0 AI tokens): suggests a 311/digest subscription when relevant. */
+/** Pure keyword detector (0 AI tokens): suggests a 311, hazard, or digest subscription when relevant. */
 export function detectSubscriptionSuggestion(question: string, detectedCity: string | null): SubscriptionSuggestion | null {
   const q = question.toLowerCase();
   let topic: SubscriptionTopic | null = null;
 
-  if (/\b(pothole|potholes|pavement|road\s+(damage|problem|repair|condition)|street\s+segment|resurfac)/i.test(q)) {
+  if (/\b(earthquake|earthquakes|quake|quakes|seismic|tremor|aftershock)\b/i.test(q)) {
+    topic = "earthquakes";
+  } else if (/\b(power\s+outage|outage|outages|blackout|storm\s+alert|flood\s+warning|weather\s+alert|wind\s+advisory|red\s+flag|heat\s+advisory)\b/i.test(q)) {
+    topic = "weather-alerts";
+  } else if (/\b(pothole|potholes|pavement|road\s+(damage|problem|repair|condition)|street\s+segment|resurfac)/i.test(q)) {
     topic = "potholes";
-  } else if (/\b(illegal\s+dump|dumping|bulky\s+item|abandoned\s+trash|litter|garbage|trash\s+complaint)/i.test(q)) {
+  } else if (/\b(illegal\s+dump|dumping|bulky\s+item|abandoned\s+trash|litter|garbage|mattress|trash\s+complaint)/i.test(q)) {
     topic = "illegal-dumping";
-  } else if (/\b(street\s+(and\s+sidewalk\s+)?cleaning|sidewalk\s+cleaning|street\s+sweep|graffiti|encampment)/i.test(q)) {
+  } else if (/\b(abandoned\s+(vehicles?|cars?|autos?)|parking\s+enforcement|blocked\s+driveways?|towed|parking\s+complaints?)\b/i.test(q)) {
+    topic = "abandoned-vehicles";
+  } else if (/\b(encampments?|homeless\s+camps?|tent\s+camps?)\b/i.test(q)) {
+    topic = "encampments";
+  } else if (/\b(graffiti|tagging|vandalism)\b/i.test(q)) {
+    topic = "graffiti";
+  } else if (/\b(storm\s+drains?|flooding|sewers?|drainage|clogged\s+drains?|catch\s+basins?)\b/i.test(q)) {
+    topic = "storm-drains";
+  } else if (/\b(streetlights?|street\s+lights?|traffic\s+lights?|fallen\s+trees?|broken\s+branch(es)?|tree\s+(maintenance|pruning|down)|electrical\s+hazards?)\b/i.test(q)) {
+    topic = "streetlights-trees";
+  } else if (/\b(street\s+(and\s+sidewalk\s+)?cleaning|sidewalk\s+cleaning|street\s+sweep)/i.test(q)) {
     topic = "street-cleaning";
   } else if (/\b(311|subscribe|subscription|alert|alerts|weekly|daily|digest|notify|notifications|watch)\b/i.test(q)) {
     topic = "city-digest";
@@ -86,7 +121,6 @@ export function detectSubscriptionSuggestion(question: string, detectedCity: str
 
   if (!topic) return null;
 
-  // Try to infer city from text if the model didn't already set one.
   let city = detectedCity && PLACES.some((p) => p.key === detectedCity) ? detectedCity : null;
   if (!city) {
     for (const p of PLACES) {
@@ -97,6 +131,11 @@ export function detectSubscriptionSuggestion(question: string, detectedCity: str
       }
     }
     if (!city && /\bsf\b/.test(q)) city = "san-francisco";
+  }
+
+  // Regional hazard feeds work across the whole Bay Area; default city to bay-area if none named.
+  if (!city && (topic === "earthquakes" || topic === "weather-alerts")) {
+    city = PLACES.some((p) => p.key === "bay-area") ? "bay-area" : null;
   }
 
   return {
@@ -166,7 +205,7 @@ async function fetchJson<T>(url: string, timeoutMs = 8000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "civic-cataloger/0.1" }, signal: controller.signal });
+    const res = await fetch(url, { headers: { "User-Agent": "civic-cataloger/0.1 (public-data)" }, signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as T;
   } finally {
@@ -182,7 +221,7 @@ interface Socrata311Config {
   dateField: string;
   categoryField: string;
   detailField: string;
-  topicWhere: Record<SubscriptionTopic, string | null>;
+  topicWhere: Partial<Record<SubscriptionTopic, string | null>>;
 }
 
 const SOCRATA_311: Record<string, Socrata311Config> = {
@@ -198,6 +237,11 @@ const SOCRATA_311: Record<string, Socrata311Config> = {
       potholes: "(upper(service_name) like '%STREET DEFECT%' or upper(service_subtype) like '%POTHOLE%' or upper(service_subtype) like '%PAVEMENT%')",
       "illegal-dumping": "(upper(service_subtype) like '%DUMPING%' or upper(service_subtype) like '%BULKY%' or upper(service_subtype) like '%GARBAGE%')",
       "street-cleaning": "upper(service_name) like '%CLEANING%'",
+      "abandoned-vehicles": "(upper(service_name) like '%PARKING%' or upper(service_name) like '%ABANDONED%')",
+      encampments: "upper(service_name) like '%ENCAMPMENT%'",
+      graffiti: "upper(service_name) like '%GRAFFITI%'",
+      "storm-drains": "(upper(service_name) like '%SEWER%' or upper(service_subtype) like '%FLOOD%' or upper(service_subtype) like '%CATCH BASIN%')",
+      "streetlights-trees": "(upper(service_name) like '%TREE%' or upper(service_name) like '%STREETLIGHT%' or upper(service_name) like '%LIGHT%')",
       "city-digest": null,
     },
   },
@@ -212,7 +256,12 @@ const SOCRATA_311: Record<string, Socrata311Config> = {
     topicWhere: {
       potholes: "(upper(description) like '%POTHOLE%' or upper(reqcategory) like '%STREET%')",
       "illegal-dumping": "(upper(reqcategory) like '%ILLDUMP%' or upper(description) like '%ILLEGAL DUMPING%')",
-      "street-cleaning": "(upper(description) like '%CLEAN%' or upper(description) like '%SWEEP%' or upper(reqcategory) like '%GRAFFITI%')",
+      "street-cleaning": "(upper(description) like '%CLEAN%' or upper(description) like '%SWEEP%')",
+      "abandoned-vehicles": "(upper(reqcategory) like '%ABANDONED AUTO%' or upper(reqcategory) like '%PARKING%')",
+      encampments: "(upper(reqcategory) like '%HOMELESS%' or upper(description) like '%ENCAMPMENT%')",
+      graffiti: "upper(reqcategory) like '%GRAFFITI%'",
+      "storm-drains": "(upper(reqcategory) like '%DRAINAGE%' or upper(reqcategory) like '%SEWER%' or upper(description) like '%FLOOD%')",
+      "streetlights-trees": "(upper(reqcategory) like '%ELECTRICAL%' or upper(reqcategory) like '%TREE%' or upper(description) like '%LIGHT%')",
       "city-digest": null,
     },
   },
@@ -226,8 +275,13 @@ const SOCRATA_311: Record<string, Socrata311Config> = {
     detailField: "case_request",
     topicWhere: {
       potholes: "(upper(case_request) like '%POTHOLE%' or upper(case_request) like '%STREET%' or upper(case_request) like '%PAVEMENT%')",
-      "illegal-dumping": "(upper(case_request) like '%DUMP%' or upper(case_request) like '%TRASH%' or upper(case_request) like '%LITTER%')",
-      "street-cleaning": "(upper(case_request) like '%CLEAN%' or upper(case_request) like '%SWEEP%' or upper(case_request) like '%GRAFFITI%')",
+      "illegal-dumping": "(upper(case_request) like '%DUMP%' or upper(case_request) like '%MATTRESS%' or upper(case_request) like '%TRASH%')",
+      "street-cleaning": "(upper(case_request) like '%CLEAN%' or upper(case_request) like '%SWEEP%')",
+      "abandoned-vehicles": "(upper(case_request) like '%ABANDONED VEHICLE%' or upper(case_request) like '%PARKING%')",
+      encampments: "upper(case_request) like '%ENCAMPMENT%'",
+      graffiti: "upper(case_request) like '%GRAFFITI%'",
+      "storm-drains": "(upper(case_request) like '%STORM DRAIN%' or upper(case_request) like '%SEWER%' or upper(case_request) like '%FLOOD%')",
+      "streetlights-trees": "(upper(case_request) like '%STREET LIGHT%' or upper(case_request) like '%TREE%' or upper(case_request) like '%BRANCH%')",
       "city-digest": null,
     },
   },
@@ -249,6 +303,84 @@ export async function buildLiveDigest(
   const topicLabel = topicLabelFor(topic);
   const days = cadence === "daily" ? 1 : 7;
 
+  // 1. USGS Bay Area Earthquakes (live, free, all 34 Bay Area cities)
+  if (topic === "earthquakes") {
+    try {
+      const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 19);
+      const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start}&minmagnitude=1.5&minlatitude=36.8&maxlatitude=38.9&minlongitude=-123.1&maxlongitude=-121.2&orderby=magnitude&limit=20`;
+      const data = await fetchJson<{
+        features?: { properties?: { mag?: number; place?: string; time?: number } }[];
+      }>(url);
+      const feats = data.features ?? [];
+      const top = feats.slice(0, 3).map((f) => ({
+        label: `M${(f.properties?.mag ?? 0).toFixed(1)} — ${f.properties?.place ?? "Bay Area"}`,
+        count: 1,
+      }));
+      const latestMs = feats[0]?.properties?.time;
+      return {
+        city,
+        cityName,
+        topic,
+        topicLabel,
+        cadence,
+        live311: false,
+        headline:
+          feats.length > 0
+            ? `${feats.length} Bay Area earthquake${feats.length === 1 ? "" : "s"} (M1.5+)`
+            : "No Bay Area earthquakes M1.5+ reported",
+        periodLabel: cadence === "daily" ? "Latest 24 hours · USGS real-time feed" : "Latest 7 days · USGS real-time feed",
+        breakdown: top,
+        sourceTitle: "USGS Earthquake Hazards Program",
+        sourceUrl: "https://earthquake.usgs.gov/earthquakes/map/",
+        dataAsOf: latestMs ? new Date(latestMs).toISOString() : new Date().toISOString(),
+      };
+    } catch {
+      /* fall through */
+    }
+  }
+
+  // 2. NWS Bay Area Storm, Wind & Flood Alerts (live, free, all 34 Bay Area cities)
+  if (topic === "weather-alerts") {
+    try {
+      const url = "https://api.weather.gov/alerts/active?zone=CAZ006,CAZ508,CAZ509,CAZ513,CAZ506,CAZ505";
+      const data = await fetchJson<{
+        features?: { properties?: { event?: string; areaDesc?: string; headline?: string } }[];
+      }>(url);
+      const feats = data.features ?? [];
+      const seen = new Set<string>();
+      const breakdown: { label: string; count: number }[] = [];
+      for (const f of feats) {
+        const ev = f.properties?.event;
+        if (!ev || seen.has(ev)) continue;
+        seen.add(ev);
+        const area = (f.properties?.areaDesc ?? "").split(";")[0]?.trim();
+        breakdown.push({ label: area ? `${ev} (${area})` : ev, count: 1 });
+        if (breakdown.length >= 3) break;
+      }
+      return {
+        city,
+        cityName,
+        topic,
+        topicLabel,
+        cadence,
+        live311: false,
+        headline:
+          feats.length > 0
+            ? `${feats.length} active Bay Area weather/hazard alert${feats.length === 1 ? "" : "s"}`
+            : "No active Bay Area weather or storm alerts right now",
+        periodLabel: "Live National Weather Service feed (SF Bay Area)",
+        breakdown,
+        sourceTitle: "National Weather Service — Bay Area",
+        sourceUrl: "https://www.weather.gov/mtr/",
+        dataAsOf: new Date().toISOString(),
+        note: "PG&E does not publish an open outage API; this tracks official NWS wind, storm, and flood alerts that drive Bay Area outages.",
+      };
+    } catch {
+      /* fall through */
+    }
+  }
+
+  // 3. Socrata live 311 feeds (San Francisco, Oakland, Berkeley)
   const socrata = SOCRATA_311[city];
   if (socrata) {
     try {
@@ -265,7 +397,7 @@ export async function buildLiveDigest(
       const startIso = startDate.toISOString().slice(0, 19);
       const endIso = endDate.toISOString().slice(0, 19);
 
-      const topicClause = socrata.topicWhere[topic];
+      const topicClause = socrata.topicWhere[topic] ?? null;
       const dateClause = `${socrata.dateField} between '${startIso}' and '${endIso}'`;
       const where = topicClause ? `${dateClause} AND ${topicClause}` : dateClause;
 
@@ -311,14 +443,19 @@ export async function buildLiveDigest(
     }
   }
 
+  // 4. Palo Alto ArcGIS citizen problem layers
   if (city === "palo-alto") {
     try {
       const layer =
         topic === "illegal-dumping"
           ? "CitizenProblems_trash"
-          : topic === "street-cleaning"
+          : topic === "street-cleaning" || topic === "graffiti" || topic === "encampments"
             ? "CitizenProblems_blight"
-            : "CitizenProblems_road_2d7eeff842b541ec9b1b3d4fbf41d21d";
+            : topic === "streetlights-trees"
+              ? "CitizenProblems_parktree"
+              : topic === "storm-drains"
+                ? "CitizenProblems_utility"
+                : "CitizenProblems_road_2d7eeff842b541ec9b1b3d4fbf41d21d";
       const url = `https://services6.arcgis.com/evmyRZRrsopdeog7/arcgis/rest/services/${layer}/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json`;
       const data = await fetchJson<{ count?: number }>(url);
       const total = Number(data.count ?? 0);
@@ -329,7 +466,7 @@ export async function buildLiveDigest(
         topicLabel,
         cadence,
         live311: true,
-        headline: `${total.toLocaleString()} reported ${topic === "illegal-dumping" ? "trash" : topic === "street-cleaning" ? "blight" : "road"} issues in Palo Alto`,
+        headline: `${total.toLocaleString()} reported ${topicLabel.toLowerCase()} issues in Palo Alto`,
         periodLabel: `${cadence === "daily" ? "Daily" : "Weekly"} check of Palo Alto citizen reports`,
         breakdown: [],
         sourceTitle: "Palo Alto Citizen Problem Reports (GIS)",
@@ -341,7 +478,7 @@ export async function buildLiveDigest(
     }
   }
 
-  // Fallback for San Jose and all other Bay Area cities: catalog dataset digest (0 AI tokens).
+  // 5. Fallback for San Jose and all other Bay Area cities: catalog dataset digest (0 AI tokens).
   const query = await db();
   const place = PLACES.find((p) => p.key === city);
   const sources = place ? place.sources : [city];

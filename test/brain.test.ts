@@ -107,12 +107,22 @@ describe("conversations", () => {
 });
 
 describe("311 subscriptions", () => {
-  test("detects pothole, illegal dumping, street cleaning, and digest topics with zero AI calls", () => {
+  test("detects 311, earthquake, weather-alert, and digest topics with zero AI calls", () => {
     expect(detectSubscriptionSuggestion("How many potholes in Oakland?", null)).toEqual({
       topic: "potholes",
       topicLabel: "Potholes & road damage",
       suggestedCity: "oakland",
     });
+    expect(detectSubscriptionSuggestion("How many abandoned vehicles in Berkeley?", null)).toEqual({
+      topic: "abandoned-vehicles",
+      topicLabel: "Abandoned vehicles & parking",
+      suggestedCity: "berkeley",
+    });
+    expect(detectSubscriptionSuggestion("Any graffiti or encampments in SF?", null)?.topic).toBe("encampments");
+    expect(detectSubscriptionSuggestion("Are there clogged storm drains in Oakland?", null)?.topic).toBe("storm-drains");
+    expect(detectSubscriptionSuggestion("How many streetlights out in Berkeley?", null)?.topic).toBe("streetlights-trees");
+    expect(detectSubscriptionSuggestion("Any recent earthquakes in the Bay Area?", null)?.topic).toBe("earthquakes");
+    expect(detectSubscriptionSuggestion("Is there a power outage or storm alert?", null)?.topic).toBe("weather-alerts");
     expect(detectSubscriptionSuggestion("I want a weekly street cleaning alert", null)).toEqual({
       topic: "street-cleaning",
       topicLabel: "Street & sidewalk cleaning",
