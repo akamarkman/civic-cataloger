@@ -641,7 +641,7 @@ export default function AskBox({
             <div className="cc-hero-left">
               <p className="cc-eyebrow">SUBJECT: BAY AREA OPEN DATA // ACCESSION NO. 10,722</p>
               <h1 className="cc-h1">
-                Every public record,
+                Citywide open data,
                 <br />
                 one text away.
               </h1>
