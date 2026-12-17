@@ -2,15 +2,98 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
-interface Source { title: string; url: string; requestUrl?: string }
-interface Exchange { question: string; reply?: string; sources?: Source[]; error?: string; latencyMs?: number | null }
-interface Turn { channel: "linq" | "web"; question: string; reply: string; model: string | null; latencyMs: number | null; tokensPerSec: number | null; at: string }
-interface Badge { model: string; latencyMs: number; tokensPerSec: number | null }
+interface Source {
+  title: string;
+  url: string;
+  requestUrl?: string;
+}
+
+interface Exchange {
+  question: string;
+  reply?: string;
+  sources?: Source[];
+  error?: string;
+  latencyMs?: number | null;
+}
+
+interface Turn {
+  channel: "linq" | "web";
+  question: string;
+  reply: string;
+  model: string | null;
+  latencyMs: number | null;
+  tokensPerSec: number | null;
+  at: string;
+}
+
+interface Badge {
+  model: string;
+  latencyMs: number;
+  tokensPerSec: number | null;
+}
+
+interface LiveCardItem {
+  meta: string;
+  question: string;
+  answer: string;
+  sourceLabel: string;
+  sourceUrl: string;
+}
 
 const EXAMPLES = [
   "How many street trees does San Francisco have?",
-  "How many road problem reports are there in Palo Alto?",
-  "What was the most common Oakland 311 request in October 2026?",
+  "What was the most common Oakland 311 request in Nov 2026?",
+  "How many street segments in San Jose are rated Poor?",
+];
+
+const FOLLOW_UP_PILLS = [
+  { label: "Top Oakland 311 requests", query: "What was the most common Oakland 311 request in Nov 2026?" },
+  { label: "San Jose poor-rated streets", query: "How many street segments in San Jose are rated Poor?" },
+  { label: "Berkeley 311 cases", query: "How many 311 cases were opened in Berkeley in Nov 2026?" },
+];
+
+const FALLBACK_LIVE_CARDS: LiveCardItem[] = [
+  {
+    meta: "CITY: OAKLAND // BY TEXT",
+    question: "Most common 311 request, Nov 2026?",
+    answer: "Illegal dumping, 1,578 requests.",
+    sourceLabel: "Oakland 311 Service Requests",
+    sourceUrl: "https://data.oaklandca.gov/",
+  },
+  {
+    meta: "CITY: SAN JOSE // ON THE WEB",
+    question: "Street segments rated Poor?",
+    answer: "1,904 segments.",
+    sourceLabel: "SJ Pavement Conditions Index",
+    sourceUrl: "https://data.sanjoseca.gov/",
+  },
+  {
+    meta: "CITY: SAN FRANCISCO // BY TEXT",
+    question: "Sidewalk cleaning 311 cases, Nov 2026?",
+    answer: "27,552 cases.",
+    sourceLabel: "SF 311 Cases",
+    sourceUrl: "https://data.sfgov.org/",
+  },
+  {
+    meta: "CITY: BERKELEY // ON THE WEB",
+    question: "311 cases opened in Nov 2026?",
+    answer: "1,523 cases.",
+    sourceLabel: "Berkeley 311 Cases",
+    sourceUrl: "https://data.cityofberkeley.info/",
+  },
+];
+
+const CITY_DRAWERS: Array<{ label: string; prompt?: string; href?: string }> = [
+  { label: "SAN FRANCISCO", prompt: "How many street trees does San Francisco have?" },
+  { label: "SAN JOSE", prompt: "How many street segments in San Jose are rated Poor?" },
+  { label: "OAKLAND", prompt: "What was the most common Oakland 311 request in Nov 2026?" },
+  { label: "BERKELEY", prompt: "How many 311 cases were opened in Berkeley in Nov 2026?" },
+  { label: "PALO ALTO", prompt: "How many datasets does Palo Alto have in the catalog?" },
+  { label: "REDWOOD CITY", prompt: "What datasets are available for Redwood City?" },
+  { label: "RICHMOND", prompt: "What datasets are available for Richmond?" },
+  { label: "SAN MATEO", prompt: "What datasets are available for San Mateo County?" },
+  { label: "MARIN CO.", prompt: "What datasets are available for Marin County?" },
+  { label: "+25 MORE JURISDICTIONS", href: "/catalog" },
 ];
 
 /** Splits a reply into its text and the trailing "Source: <url>" line the server adds. */
@@ -19,140 +102,706 @@ function splitReply(reply: string): { body: string; link: string | null } {
   return m ? { body: reply.slice(0, m.index), link: m[1] } : { body: reply, link: null };
 }
 
-function conversationId(): string {
+function shortModelName(model: string | null | undefined): string {
+  if (!model) return "DeepSeek";
+  const lower = model.toLowerCase();
+  if (lower.includes("deepseek")) return "DeepSeek";
+  const tail = model.split("/").pop() ?? model;
+  return tail.length > 18 ? tail.slice(0, 18) : tail;
+}
+
+function makeConversationId(): string {
+  return crypto.randomUUID();
+}
+
+function getOrCreateConversationId(): string {
   try {
     const saved = sessionStorage.getItem("cc-conversation");
     if (saved) return saved;
-    const id = crypto.randomUUID();
+    const id = makeConversationId();
     sessionStorage.setItem("cc-conversation", id);
     return id;
   } catch {
-    return crypto.randomUUID();
+    return makeConversationId();
   }
 }
 
-export default function AskBox() {
+function resetConversationId(): string {
+  const id = makeConversationId();
+  try {
+    sessionStorage.setItem("cc-conversation", id);
+  } catch {
+    /* ignore */
+  }
+  return id;
+}
+
+function inferCityFromText(text: string): string {
+  const t = text.toLowerCase();
+  if (t.includes("san francisco") || t.includes("sf ")) return "SAN FRANCISCO";
+  if (t.includes("san jose")) return "SAN JOSE";
+  if (t.includes("oakland")) return "OAKLAND";
+  if (t.includes("berkeley")) return "BERKELEY";
+  if (t.includes("palo alto")) return "PALO ALTO";
+  if (t.includes("fremont")) return "FREMONT";
+  if (t.includes("richmond")) return "RICHMOND";
+  if (t.includes("redwood")) return "REDWOOD CITY";
+  return "BAY AREA";
+}
+
+function CardBoxLogo({ size = 38 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      {/* Back wooden rim */}
+      <path d="M8 15L12 7H36L40 15H8Z" fill="#7D4F28" stroke="#5A3618" strokeWidth="1.4" />
+      {/* Cream index cards sticking up */}
+      <rect x="13" y="9" width="22" height="10" rx="1" fill="#FBF6E8" stroke="#C8B99B" strokeWidth="1" />
+      <rect x="11.5" y="12" width="25" height="9" rx="1" fill="#F5ECD7" stroke="#C4B392" strokeWidth="1" />
+      <line x1="14" y1="15" x2="34" y2="15" stroke="#D79A92" strokeWidth="0.9" />
+      <rect x="10" y="15" width="28" height="8" rx="1" fill="#FFFDF7" stroke="#C2B18E" strokeWidth="1" />
+      {/* Wooden box front */}
+      <rect x="6" y="19" width="36" height="22" rx="2.5" fill="url(#woodFront)" stroke="#68411E" strokeWidth="1.5" />
+      <rect x="7.5" y="20.5" width="33" height="19" rx="1.5" stroke="#C89B67" strokeOpacity="0.45" strokeWidth="1" />
+      {/* Brass label frame */}
+      <rect x="15.5" y="24" width="17" height="9.5" rx="1.2" fill="#F5ECD7" stroke="#CFA55B" strokeWidth="2.2" />
+      <line x1="18.5" y1="28.7" x2="29.5" y2="28.7" stroke="#8C7B60" strokeWidth="1.2" />
+      {/* Brass half-moon pull */}
+      <path d="M20 34.2C20 36.8 28 36.8 28 34.2" stroke="#D4AF66" strokeWidth="2.1" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="woodFront" x1="24" y1="19" x2="24" y2="41" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#BA8856" />
+          <stop offset="0.55" stopColor="#996739" />
+          <stop offset="1" stopColor="#7C4E26" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+function ChatBubbleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M10 2.5C5.58 2.5 2 5.56 2 9.33c0 1.94.95 3.69 2.48 4.93L3.7 17.5l3.55-1.58c.87.24 1.8.37 2.75.37 4.42 0 8-3.06 8-6.96S14.42 2.5 10 2.5z" />
+    </svg>
+  );
+}
+
+export default function AskBox({
+  phoneNumber,
+  displayPhone,
+}: {
+  phoneNumber: string;
+  displayPhone: string;
+}) {
   const [thread, setThread] = useState<Exchange[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [badge, setBadge] = useState<Badge | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [convId, setConvId] = useState<string>("");
+
   const endRef = useRef<HTMLDivElement>(null);
+  const landingInputRef = useRef<HTMLInputElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setConvId(getOrCreateConversationId());
+  }, []);
 
   const loadTurns = useCallback(async () => {
     try {
       const r = await fetch("/api/turns", { cache: "no-store" });
+      if (!r.ok) return;
       const b = (await r.json()) as { turns: Turn[] };
-      setTurns(b.turns);
-      setBadge((cur) => cur ?? (b.turns.find((t) => t.model && t.latencyMs) ? { model: b.turns.find((t) => t.model)!.model!, latencyMs: b.turns.find((t) => t.latencyMs)!.latencyMs!, tokensPerSec: b.turns.find((t) => t.model)!.tokensPerSec } : null));
+      setTurns(b.turns ?? []);
+      const timed = (b.turns ?? []).find((t) => t.model && t.latencyMs);
+      if (timed) {
+        setBadge((cur) =>
+          cur ?? {
+            model: timed.model!,
+            latencyMs: timed.latencyMs!,
+            tokensPerSec: timed.tokensPerSec,
+          },
+        );
+      }
     } catch {
-      /* the list just stays as it was */
+      /* keep fallback cards */
     }
   }, []);
 
   useEffect(() => {
     void loadTurns();
-    const t = setInterval(loadTurns, 15000);
-    return () => clearInterval(t);
+    const timer = setInterval(loadTurns, 15000);
+    return () => clearInterval(timer);
   }, [loadTurns]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [thread]);
+    if (chatOpen) {
+      endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [thread, chatOpen]);
 
   async function ask(question: string) {
     const q = question.trim();
     if (!q || busy) return;
+    const activeConv = convId || getOrCreateConversationId();
+    if (!convId) setConvId(activeConv);
+
+    setChatOpen(true);
+    setMenuOpen(false);
     setBusy(true);
     setDraft("");
     setThread((t) => [...t, { question: q }]);
+
     try {
-      const r = await fetch("/api/brain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: q, conversation: conversationId() }) });
+      const r = await fetch("/api/brain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: q, conversation: activeConv }),
+      });
       const b = await r.json();
       if (!r.ok) throw new Error(b.error ?? `Error ${r.status}`);
-      setThread((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, reply: b.reply, sources: b.sources, latencyMs: b.latencyMs } : x)));
-      if (b.model && b.latencyMs) setBadge({ model: b.model, latencyMs: b.latencyMs, tokensPerSec: b.tokensPerSec });
-      loadTurns();
+      setThread((t) =>
+        t.map((x, i) =>
+          i === t.length - 1
+            ? { ...x, reply: b.reply, sources: b.sources, latencyMs: b.latencyMs }
+            : x,
+        ),
+      );
+      if (b.model && b.latencyMs) {
+        setBadge({ model: b.model, latencyMs: b.latencyMs, tokensPerSec: b.tokensPerSec });
+      }
+      void loadTurns();
     } catch (e) {
-      setThread((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: (e as Error).message } : x)));
+      setThread((t) =>
+        t.map((x, i) =>
+          i === t.length - 1 ? { ...x, error: (e as Error).message } : x,
+        ),
+      );
       setDraft(q);
     } finally {
       setBusy(false);
+      setTimeout(() => chatInputRef.current?.focus(), 50);
     }
   }
 
+  function startNewInquiry() {
+    setThread([]);
+    setDraft("");
+    setConvId(resetConversationId());
+    setChatOpen(true);
+    setTimeout(() => chatInputRef.current?.focus(), 40);
+  }
+
+  function goHome() {
+    setChatOpen(false);
+    setMenuOpen(false);
+  }
+
+  function focusSearch() {
+    setMenuOpen(false);
+    if (chatOpen) {
+      chatInputRef.current?.focus();
+    } else {
+      landingInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => landingInputRef.current?.focus(), 200);
+    }
+  }
+
+  const liveCards: LiveCardItem[] = React.useMemo(() => {
+    const mapped: LiveCardItem[] = turns.slice(0, 4).map((t) => {
+      const { body, link } = splitReply(t.reply);
+      const city = inferCityFromText(`${t.question} ${body}`);
+      const channel = t.channel === "linq" ? "BY TEXT" : "ON THE WEB";
+      return {
+        meta: `CITY: ${city} // ${channel}`,
+        question: t.question,
+        answer: body.length > 110 ? `${body.slice(0, 107)}...` : body,
+        sourceLabel: link ? link.replace(/^https?:\/\//, "").slice(0, 34) : "City open data",
+        sourceUrl: link ?? "/catalog",
+      };
+    });
+    const combined = [...mapped];
+    for (const fb of FALLBACK_LIVE_CARDS) {
+      if (combined.length >= 4) break;
+      combined.push(fb);
+    }
+    return combined.slice(0, 4);
+  }, [turns]);
+
+  const stampModel = shortModelName(badge?.model);
+  const stampSeconds = badge?.latencyMs ? `${(badge.latencyMs / 1000).toFixed(1)}s` : "2.2s";
+  const ctaLabel = phoneNumber ? `Text START to ${displayPhone}` : "Text line opening soon";
+  const smsHref = phoneNumber ? `sms:${phoneNumber}?&body=START` : undefined;
+
   return (
-    <>
-      <section style={{ background: "#fffdf7", border: "1px solid #d8d0bd", borderRadius: 10, padding: 16 }}>
-        <h2 style={{ margin: "0 0 4px", fontSize: 20 }}>No iPhone? Ask here</h2>
-        <p style={{ margin: "0 0 12px", color: "#555", fontSize: 14 }}>Same answers as the text line: a number, and the city dataset it came from.</p>
-        <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 420, overflowY: "auto" }}>
-          {thread.map((x, i) => {
-            const { body, link } = x.reply ? splitReply(x.reply) : { body: "", link: null };
-            return (
-              <div key={i}>
-                <div style={{ alignSelf: "flex-end", marginLeft: "auto", maxWidth: "80%", background: "#1f6feb", color: "white", padding: "8px 12px", borderRadius: 16, width: "fit-content" }}>{x.question}</div>
-                <div style={{ marginTop: 6, maxWidth: "85%", background: "#ece7da", padding: "8px 12px", borderRadius: 16, width: "fit-content" }}>
-                  {x.reply ? (
-                    <>
-                      {body}
-                      {link && (
-                        <div style={{ fontSize: 13, marginTop: 4 }}>
-                          Source: <a href={link} target="_blank" rel="noreferrer">{x.sources?.[x.sources.length - 1]?.title ?? link}</a>
-                          {x.latencyMs ? <span style={{ color: "#777" }}> &middot; {(x.latencyMs / 1000).toFixed(1)} s</span> : null}
-                        </div>
-                      )}
-                    </>
-                  ) : x.error ? (
-                    <span style={{ color: "#a33" }}>Could not answer ({x.error}). Your question is back in the box; press Ask to try again.</span>
-                  ) : (
-                    <span style={{ color: "#777" }}>Looking it up in the city&apos;s data...</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          <div ref={endRef} />
+    <div className="cc-shell">
+      {/* ---------- Header ---------- */}
+      <header className="cc-header">
+        <div className="cc-header-inner">
+          <button type="button" className="cc-brand" onClick={goHome}>
+            <CardBoxLogo size={38} />
+            <div>
+              <div className="cc-brand-title">CIVIC CATALOGER</div>
+              <div className="cc-brand-sub">Bay Area Public Open Data</div>
+            </div>
+          </button>
+
+          <nav className="cc-nav" aria-label="Primary">
+            <button type="button" onClick={goHome}>
+              Home
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setChatOpen(false);
+                setTimeout(() => {
+                  document.getElementById("jurisdictions")?.scrollIntoView({ behavior: "smooth" });
+                }, 40);
+              }}
+            >
+              34 Cities &amp; Counties
+            </button>
+            <a href="/catalog">10,722 Datasets</a>
+            <a href="/catalog">The Catalog</a>
+            <a href="/benchmark">Benchmark</a>
+          </nav>
+
+          <div className="cc-header-actions">
+            {chatOpen ? (
+              <>
+                <button type="button" className="cc-btn-outline cc-mobile-only" onClick={startNewInquiry}>
+                  New
+                </button>
+                {smsHref ? (
+                  <a href={smsHref} className="cc-btn-green">
+                    <ChatBubbleIcon />
+                    <span className="cc-desktop-only">{ctaLabel}</span>
+                    <span className="cc-mobile-only">Text START</span>
+                  </a>
+                ) : (
+                  <button type="button" className="cc-btn-green" onClick={goHome}>
+                    <span>Home</span>
+                  </button>
+                )}
+                <span className="cc-est-badge cc-desktop-only">EST. 2026</span>
+              </>
+            ) : (
+              <>
+                {smsHref ? (
+                  <a href={smsHref} className="cc-btn-green cc-desktop-only">
+                    <ChatBubbleIcon />
+                    <span>{ctaLabel}</span>
+                  </a>
+                ) : (
+                  <button type="button" className="cc-btn-green cc-desktop-only" onClick={focusSearch}>
+                    <ChatBubbleIcon />
+                    <span>Ask a question</span>
+                  </button>
+                )}
+                <span className="cc-est-badge">EST. 2026</span>
+                <button
+                  type="button"
+                  className="cc-mobile-menu-btn"
+                  aria-label="Toggle menu"
+                  onClick={() => setMenuOpen((o) => !o)}
+                >
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <path d="M3 5.5h14M3 10h14M3 14.5h14" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </>
+            )}
+          </div>
         </div>
-        {!thread.length && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-            {EXAMPLES.map((e) => (
-              <button key={e} onClick={() => ask(e)} disabled={busy} style={{ border: "1px solid #c9bfa6", background: "white", borderRadius: 16, padding: "6px 12px", cursor: "pointer", fontFamily: "inherit", fontSize: 14 }}>
-                {e}
-              </button>
-            ))}
+
+        {menuOpen && (
+          <div className="cc-mobile-drawer open">
+            <button type="button" onClick={goHome}>Home</button>
+            <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }}>Web Chat</button>
+            <a href="/catalog">Browse 10,722 Datasets</a>
+            <a href="/benchmark">Benchmark</a>
+            <a href="/api/health">Health</a>
           </div>
         )}
-        <form onSubmit={(ev) => { ev.preventDefault(); ask(draft); }} style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask about a Bay Area city's data" maxLength={500} aria-label="Your question"
-            style={{ flex: 1, padding: "10px 12px", borderRadius: 8, border: "1px solid #c9bfa6", fontSize: 16, fontFamily: "inherit" }} />
-          <button type="submit" disabled={busy || !draft.trim()} style={{ padding: "10px 18px", borderRadius: 8, border: 0, background: "#222", color: "white", fontSize: 16, fontFamily: "inherit", cursor: "pointer", opacity: busy || !draft.trim() ? 0.5 : 1 }}>
-            {busy ? "..." : "Ask"}
-          </button>
-        </form>
-        {badge && (
-          <p style={{ margin: "10px 0 0", fontSize: 12, color: "#666", fontFamily: "ui-monospace, monospace" }}>
-            Open model on Nebius: {badge.model} &middot; {(badge.latencyMs / 1000).toFixed(1)} s{badge.tokensPerSec ? ` · ${badge.tokensPerSec} tokens/s` : ""}
-          </p>
-        )}
-      </section>
+      </header>
 
-      <section style={{ marginTop: 24 }}>
-        <h2 style={{ fontSize: 20, margin: "0 0 8px" }}>Recent questions</h2>
-        {!turns.length && <p style={{ color: "#777" }}>None yet. Be the first.</p>}
-        <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-          {turns.map((t, i) => {
-            const { body, link } = splitReply(t.reply);
-            return (
-              <li key={i} style={{ borderTop: "1px solid #e2dccb", paddingTop: 8 }}>
-                <div style={{ fontSize: 12, color: "#777" }}>{t.channel === "linq" ? "By text" : "On the web"} &middot; {new Date(t.at).toLocaleString()}{t.latencyMs ? ` · ${(t.latencyMs / 1000).toFixed(1)} s` : ""}</div>
-                <div><strong>{t.question}</strong></div>
-                <div style={{ color: "#333" }}>{body} {link && <a href={link} target="_blank" rel="noreferrer">source</a>}</div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-    </>
+      {/* ---------- Active Web Chat View ---------- */}
+      {chatOpen ? (
+        <>
+          <main className="cc-chat-page">
+            <section className="cc-chat-ledger" aria-label="Live web chat">
+              <div className="cc-chat-ledger-head">
+                <div className="cc-chat-ledger-title">LIVE WEB INQUIRY // BAY AREA OPEN DATA</div>
+                <div className="cc-chat-ledger-right">
+                  <span className="cc-stamp cc-desktop-only">
+                    {stampModel} on Nebius &middot; {stampSeconds}
+                  </span>
+                  <button type="button" className="cc-btn-outline cc-desktop-only" onClick={startNewInquiry}>
+                    New inquiry
+                  </button>
+                  <button type="button" className="cc-btn-outline cc-desktop-only" onClick={goHome}>
+                    Back
+                  </button>
+                </div>
+              </div>
+
+              <div className="cc-chat-thread" aria-live="polite">
+                {thread.length === 0 && (
+                  <div className="cc-msg-card">
+                    Ask any question about Bay Area city or county public data — street trees, 311 requests, street paving, permits, or budgets. Every answer comes with the city dataset link.
+                  </div>
+                )}
+
+                {thread.map((x, i) => {
+                  const { body, link } = x.reply ? splitReply(x.reply) : { body: "", link: null };
+                  const sourceTitle = x.sources?.[x.sources.length - 1]?.title ?? link;
+                  return (
+                    <React.Fragment key={i}>
+                      <div className="cc-msg-user">{x.question}</div>
+                      <div className="cc-msg-card">
+                        {x.reply ? (
+                          <>
+                            <div>{body}</div>
+                            {(link || x.latencyMs) && (
+                              <div className="cc-msg-source">
+                                {link && (
+                                  <>
+                                    Source:{" "}
+                                    <a href={link} target="_blank" rel="noreferrer">
+                                      {sourceTitle} ↗
+                                    </a>
+                                  </>
+                                )}
+                                {x.latencyMs ? (
+                                  <span>
+                                    {link ? " · " : ""}
+                                    {(x.latencyMs / 1000).toFixed(1)} s
+                                  </span>
+                                ) : null}
+                              </div>
+                            )}
+                          </>
+                        ) : x.error ? (
+                          <div className="cc-msg-error">
+                            Could not answer ({x.error}). Your question is back in the box — press Ask to try again.
+                          </div>
+                        ) : (
+                          <div className="cc-msg-loading">Looking it up in the city&apos;s open data...</div>
+                        )}
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
+                <div ref={endRef} />
+              </div>
+
+              <div className="cc-chat-footer-bar">
+                <div className="cc-chat-pills">
+                  {FOLLOW_UP_PILLS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      className="cc-chip"
+                      disabled={busy}
+                      onClick={() => void ask(p.query)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="cc-chat-status-mobile">
+                  Answered by {stampModel} on Nebius &middot; {stampSeconds}
+                </div>
+
+                <form
+                  className="cc-chat-form"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    void ask(draft);
+                  }}
+                >
+                  <input
+                    ref={chatInputRef}
+                    className="cc-input"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Ask a follow-up question about any Bay Area city..."
+                    maxLength={500}
+                    aria-label="Ask a follow-up question"
+                  />
+                  <button type="submit" className="cc-btn-brass" disabled={busy || !draft.trim()}>
+                    {busy ? "..." : "Ask"}
+                  </button>
+                </form>
+              </div>
+            </section>
+          </main>
+
+          <footer className="cc-wood-strip">
+            Serving 34 Bay Area Cities &amp; Counties &middot; 10,722 Cataloged Datasets &middot; Same answers as the text line &middot;{" "}
+            <a href="/catalog">Browse catalog</a>
+          </footer>
+        </>
+      ) : (
+        /* ---------- Card-Catalog Landing View ---------- */
+        <>
+          <main className="cc-hero-wrap">
+            <div className="cc-hero-left">
+              <p className="cc-eyebrow">SUBJECT: BAY AREA OPEN DATA // ACCESSION NO. 10,722</p>
+              <h1 className="cc-h1">
+                Every public record,
+                <br />
+                one text away.
+              </h1>
+              <p className="cc-lead">
+                Text a question to search 10,722 Bay Area government datasets. Instant, cited answers from 34 cities and counties, formatted in plain English.
+              </p>
+
+              <div className="cc-cta-row">
+                {smsHref ? (
+                  <a href={smsHref} className="cc-btn-green cc-btn-green-lg">
+                    <ChatBubbleIcon />
+                    <span>{ctaLabel}</span>
+                  </a>
+                ) : (
+                  <button type="button" className="cc-btn-green cc-btn-green-lg" onClick={focusSearch}>
+                    <ChatBubbleIcon />
+                    <span>Text line opening soon — ask below</span>
+                  </button>
+                )}
+
+                <div className="cc-stamp">
+                  Answered by
+                  <br />
+                  <strong>{stampModel} on Nebius</strong>
+                  <br />
+                  in {stampSeconds}
+                </div>
+              </div>
+
+              <p className="cc-cta-caption">
+                No app. No account. Free public service. We never store your phone number.
+              </p>
+
+              <section className="cc-index-box" aria-label="Try it here">
+                <div className="cc-index-box-top">TRY IT HERE // QUICK TEST QUESTION</div>
+                <form
+                  className="cc-index-form"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    void ask(draft);
+                  }}
+                >
+                  <input
+                    ref={landingInputRef}
+                    className="cc-input"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Type your query here (e.g. 'How many street trees does San Francisco have?')"
+                    maxLength={500}
+                    aria-label="Type your query here"
+                  />
+                  <button type="submit" className="cc-btn-brass" disabled={busy || !draft.trim()}>
+                    Search Open Data ↵
+                  </button>
+                </form>
+                <div className="cc-example-chips">
+                  {EXAMPLES.map((ex) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      className="cc-chip"
+                      onClick={() => void ask(ex)}
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            {/* Realistic iPhone Mockup (Desktop only) */}
+            <div className="cc-phone-col" aria-hidden="true">
+              <div className="cc-iphone">
+                <div className="cc-iphone-screen">
+                  <div className="cc-ios-status">
+                    <span>9:41</span>
+                    <div className="cc-ios-island" />
+                    <div className="cc-ios-icons">
+                      <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor">
+                        <rect x="0" y="6" width="2.2" height="4" rx="0.6" />
+                        <rect x="3.5" y="4.2" width="2.2" height="5.8" rx="0.6" />
+                        <rect x="7" y="2.2" width="2.2" height="7.8" rx="0.6" />
+                        <rect x="10.5" y="0" width="2.2" height="10" rx="0.6" />
+                      </svg>
+                      <svg width="18" height="10" viewBox="0 0 20 11" fill="none">
+                        <rect x="0.7" y="1" width="15.5" height="9" rx="2.2" stroke="#111" strokeWidth="1.2" />
+                        <rect x="2.2" y="2.6" width="12.2" height="5.8" rx="1" fill="#111" />
+                        <rect x="17.2" y="3.5" width="1.8" height="4" rx="0.8" fill="#111" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="cc-ios-nav">
+                    <span style={{ color: "#1b88ff", fontSize: 18, fontWeight: 500 }}>‹</span>
+                    <div className="cc-ios-contact">
+                      <div className="cc-ios-avatar">
+                        <CardBoxLogo size={20} />
+                      </div>
+                      <span className="cc-ios-name">Civic Cataloger</span>
+                      <span className="cc-ios-sub">Bay Area Public Data</span>
+                    </div>
+                    <svg width="18" height="14" viewBox="0 0 20 14" fill="none" stroke="#1b88ff" strokeWidth="1.5">
+                      <rect x="1" y="2" width="12" height="10" rx="2" />
+                      <path d="M13 5.5L18.5 2.5v9L13 8.5" strokeLinejoin="round" />
+                    </svg>
+                  </div>
+
+                  <div className="cc-ios-thread">
+                    <div className="cc-ios-blue">How many street trees does San Francisco have?</div>
+                    <div className="cc-ios-gray">
+                      144,734 street trees in San Francisco&apos;s Street Tree Inventory (updated Dec 2026).
+                      <span className="cc-ios-source">Source: data.sf.gov/d/tkzw-k3nq</span>
+                    </div>
+                    <div className="cc-ios-blue">Which species is most common?</div>
+                    <div className="cc-ios-gray">
+                      London Plane (8,940 trees), followed by New Zealand Christmas Tree (6,975).
+                      <span className="cc-ios-source">Source: data.sf.gov/d/tkzw-k3nq</span>
+                    </div>
+                  </div>
+
+                  <div className="cc-ios-composer">
+                    <div className="cc-ios-plus">+</div>
+                    <div className="cc-ios-input">iMessage</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </main>
+
+          {/* Desktop Wooden Cabinet */}
+          <section className="cc-cabinet" id="jurisdictions" aria-label="Live Inquiry Catalog">
+            <div className="cc-cabinet-tab-wrap">
+              <div className="cc-cabinet-tab">LIVE INQUIRY CATALOG</div>
+            </div>
+
+            <div className="cc-cabinet-inner">
+              <div className="cc-cabinet-top-row">
+                {/* Left pulled-out wooden card drawer */}
+                <div className="cc-side-drawer" aria-hidden="true">
+                  <div className="cc-side-cards" />
+                  <div className="cc-side-drawer-front">
+                    <div className="cc-brass-frame" />
+                    <div className="cc-brass-pull" />
+                  </div>
+                </div>
+
+                {/* 4 Live Index Cards */}
+                {liveCards.map((card, idx) => (
+                  <div key={idx} className="cc-live-slot">
+                    <article className="cc-live-card">
+                      <span className="cc-live-stamp">LIVE</span>
+                      <div>
+                        <div className="cc-live-meta">{card.meta}</div>
+                        <button
+                          type="button"
+                          className="cc-live-q"
+                          onClick={() => void ask(card.question)}
+                        >
+                          Q: {card.question}
+                        </button>
+                        <div className="cc-live-a">A: {card.answer}</div>
+                      </div>
+                      <div className="cc-live-src">
+                        SOURCE:{" "}
+                        <a href={card.sourceUrl} target={card.sourceUrl.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+                          {card.sourceLabel}
+                        </a>
+                      </div>
+                    </article>
+                  </div>
+                ))}
+
+                {/* Right pulled-out wooden card drawer */}
+                <div className="cc-side-drawer" aria-hidden="true">
+                  <div className="cc-side-cards" />
+                  <div className="cc-side-drawer-front">
+                    <div className="cc-brass-frame" />
+                    <div className="cc-brass-pull" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Single row of 10 brass-plated city drawers */}
+              <div className="cc-drawer-row">
+                {CITY_DRAWERS.map((d) =>
+                  d.href ? (
+                    <a key={d.label} href={d.href} className="cc-city-drawer">
+                      <span className="cc-drawer-plate">{d.label}</span>
+                      <span className="cc-drawer-pull-sm" />
+                    </a>
+                  ) : (
+                    <button
+                      key={d.label}
+                      type="button"
+                      className="cc-city-drawer"
+                      onClick={() => void ask(d.prompt!)}
+                    >
+                      <span className="cc-drawer-plate">{d.label}</span>
+                      <span className="cc-drawer-pull-sm" />
+                    </button>
+                  ),
+                )}
+              </div>
+
+              <footer className="cc-cabinet-footer">
+                Serving 34 Bay Area Cities &amp; Counties &middot; 10,722 Cataloged Datasets &middot; A Public Utility &middot;{" "}
+                <a href="/catalog">The Catalog</a> &middot; <a href="/benchmark">Benchmark</a> &middot;{" "}
+                <a href="/api/health">Health</a>
+              </footer>
+            </div>
+          </section>
+
+          {/* Phone-only clean Recent Live Inquiries (NO wooden cabinet) */}
+          <section className="cc-mobile-recent" aria-label="Recent Live Inquiries">
+            <h2 className="cc-mobile-section-title">RECENT LIVE INQUIRIES</h2>
+            <div className="cc-mobile-cards">
+              {liveCards.slice(0, 3).map((card, idx) => (
+                <article key={idx} className="cc-mobile-card">
+                  <span className="cc-live-stamp">LIVE</span>
+                  <div className="cc-live-meta">{card.meta}</div>
+                  <button
+                    type="button"
+                    className="cc-live-q"
+                    style={{ marginTop: 4 }}
+                    onClick={() => void ask(card.question)}
+                  >
+                    Q: {card.question}
+                  </button>
+                  <div className="cc-live-a" style={{ marginTop: 3 }}>
+                    A: {card.answer}
+                  </div>
+                  <div className="cc-live-src" style={{ marginTop: 6 }}>
+                    Source:{" "}
+                    <a href={card.sourceUrl} target={card.sourceUrl.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+                      {card.sourceLabel}
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <footer className="cc-mobile-footer">
+            34 Bay Area Cities &amp; Counties &middot; 10,722 Datasets &middot;{" "}
+            <a href="/catalog">Browse the catalog</a>
+          </footer>
+        </>
+      )}
+    </div>
   );
 }

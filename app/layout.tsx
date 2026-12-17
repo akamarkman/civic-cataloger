@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
+import "./globals.css";
 
-export const metadata = { title: "Civic Cataloger", description: "A live catalog of city open data, written as AI works." };
+export const metadata = {
+  title: "Civic Cataloger — Every public record, one text away",
+  description: "Search 10,722 Bay Area government datasets by text or on the web. Real numbers, cited to the city's source.",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0, fontFamily: "Georgia, 'Times New Roman', serif", background: "#f6f3ea", color: "#222" }}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
