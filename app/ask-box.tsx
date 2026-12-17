@@ -9,6 +9,44 @@ interface Source {
   updatedAt?: string | null;
 }
 
+interface SubscriptionSuggestion {
+  topic: "potholes" | "illegal-dumping" | "street-cleaning" | "city-digest";
+  topicLabel: string;
+  suggestedCity: string | null;
+}
+
+interface DigestPreview {
+  city: string;
+  cityName: string;
+  topic: string;
+  topicLabel: string;
+  cadence: "daily" | "weekly";
+  live311: boolean;
+  headline: string;
+  periodLabel: string;
+  breakdown: { label: string; count: number }[];
+  sourceTitle: string;
+  sourceUrl: string;
+  dataAsOf: string | null;
+  note?: string;
+}
+
+interface SubscriptionRecord {
+  id: number;
+  city: string;
+  cityName: string;
+  topic: string;
+  topicLabel: string;
+  cadence: "daily" | "weekly";
+  live311: boolean;
+}
+
+interface CityOption {
+  key: string;
+  name: string;
+  live311: boolean;
+}
+
 interface Exchange {
   question: string;
   reply?: string;
@@ -16,6 +54,14 @@ interface Exchange {
   error?: string;
   latencyMs?: number | null;
   progress?: string[];
+  suggestion?: SubscriptionSuggestion | null;
+  suggestionDismissed?: boolean;
+  selectedCity?: string;
+  selectedCadence?: "daily" | "weekly";
+  submittingSub?: boolean;
+  subError?: string;
+  subscribedId?: number;
+  digest?: DigestPreview;
 }
 
 interface Turn {
@@ -210,13 +256,26 @@ export default function AskBox({
   const [badge, setBadge] = useState<Badge | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [convId, setConvId] = useState<string>("");
+  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
 
   const endRef = useRef<HTMLDivElement>(null);
   const landingInputRef = useRef<HTMLInputElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setConvId(getOrCreateConversationId());
+    const id = getOrCreateConversationId();
+    setConvId(id);
+    fetch(`/api/subscriptions?conversation=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        if (Array.isArray(d.cities)) setCityOptions(d.cities);
+        if (Array.isArray(d.subscriptions)) setSubscriptions(d.subscriptions);
+      })
+      .catch(() => {
+        /* ignore */
+      });
   }, []);
 
   const loadTurns = useCallback(async () => {
@@ -282,11 +341,20 @@ export default function AskBox({
       model?: string | null;
       latencyMs?: number | null;
       tokensPerSec?: number | null;
+      suggestion?: SubscriptionSuggestion | null;
     }) => {
       setThread((t) =>
         t.map((x, i) =>
           i === t.length - 1
-            ? { ...x, reply: b.reply, sources: b.sources, latencyMs: b.latencyMs }
+            ? {
+                ...x,
+                reply: b.reply,
+                sources: b.sources,
+                latencyMs: b.latencyMs,
+                suggestion: b.suggestion ?? null,
+                selectedCity: b.suggestion?.suggestedCity ?? "",
+                selectedCadence: "weekly",
+              }
             : x,
         ),
       );
@@ -351,6 +419,66 @@ export default function AskBox({
     } finally {
       setBusy(false);
       setTimeout(() => chatInputRef.current?.focus(), 50);
+    }
+  }
+
+  async function subscribeFromCard(index: number) {
+    const item = thread[index];
+    if (!item?.suggestion || !item.selectedCity || item.submittingSub) return;
+    const activeConv = convId || getOrCreateConversationId();
+    if (!convId) setConvId(activeConv);
+
+    setThread((t) =>
+      t.map((x, i) => (i === index ? { ...x, submittingSub: true, subError: undefined } : x)),
+    );
+    try {
+      const r = await fetch("/api/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation: activeConv,
+          city: item.selectedCity,
+          topic: item.suggestion.topic,
+          cadence: item.selectedCadence ?? "weekly",
+        }),
+      });
+      const b = await r.json();
+      if (!r.ok) throw new Error(b.error ?? `Error ${r.status}`);
+      if (Array.isArray(b.subscriptions)) setSubscriptions(b.subscriptions);
+      setThread((t) =>
+        t.map((x, i) =>
+          i === index
+            ? { ...x, submittingSub: false, subscribedId: b.subscription?.id, digest: b.digest }
+            : x,
+        ),
+      );
+    } catch (e) {
+      setThread((t) =>
+        t.map((x, i) =>
+          i === index ? { ...x, submittingSub: false, subError: (e as Error).message } : x,
+        ),
+      );
+    }
+  }
+
+  async function unsubscribeFromCard(index: number, subId: number) {
+    const activeConv = convId || getOrCreateConversationId();
+    try {
+      const r = await fetch(
+        `/api/subscriptions?conversation=${encodeURIComponent(activeConv)}&id=${subId}`,
+        { method: "DELETE" },
+      );
+      const b = await r.json();
+      if (r.ok && Array.isArray(b.subscriptions)) setSubscriptions(b.subscriptions);
+      setThread((t) =>
+        t.map((x, i) =>
+          i === index
+            ? { ...x, subscribedId: undefined, digest: undefined, suggestionDismissed: true }
+            : x,
+        ),
+      );
+    } catch {
+      /* ignore */
     }
   }
 
@@ -501,7 +629,12 @@ export default function AskBox({
           <main className="cc-chat-page">
             <section className="cc-chat-ledger" aria-label="Live web chat">
               <div className="cc-chat-ledger-head">
-                <div className="cc-chat-ledger-title">LIVE WEB INQUIRY // BAY AREA OPEN DATA</div>
+                <div className="cc-chat-ledger-title">
+                  LIVE WEB INQUIRY // BAY AREA OPEN DATA
+                  {subscriptions.length > 0 && (
+                    <span className="cc-sub-count"> · {subscriptions.length} active alert{subscriptions.length === 1 ? "" : "s"}</span>
+                  )}
+                </div>
                 <div className="cc-chat-ledger-right">
                   <span className="cc-stamp cc-desktop-only">
                     {stampModel} on Nebius &middot; {stampSeconds}
@@ -580,6 +713,138 @@ export default function AskBox({
                           </ol>
                         )}
                       </div>
+                      {x.reply && x.suggestion && !x.suggestionDismissed && (
+                        <div className="cc-sub-card">
+                          {x.digest ? (
+                            <>
+                              <div className="cc-sub-head">
+                                <span className="cc-sub-badge">
+                                  SUBSCRIBED &middot; {x.digest.cadence.toUpperCase()}
+                                </span>
+                                {x.subscribedId && (
+                                  <button
+                                    type="button"
+                                    className="cc-sub-dismiss"
+                                    onClick={() => void unsubscribeFromCard(i, x.subscribedId!)}
+                                  >
+                                    Unsubscribe
+                                  </button>
+                                )}
+                              </div>
+                              <div className="cc-sub-digest-headline">{x.digest.headline}</div>
+                              <div className="cc-sub-digest-period">{x.digest.periodLabel}</div>
+                              {x.digest.breakdown.length > 0 && (
+                                <ul className="cc-sub-breakdown">
+                                  {x.digest.breakdown.map((b, bi) => (
+                                    <li key={bi}>
+                                      <span>{b.label}</span>
+                                      {x.digest!.live311 && <strong>{b.count.toLocaleString()}</strong>}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              {x.digest.note && <div className="cc-sub-note">{x.digest.note}</div>}
+                              <div className="cc-msg-source">
+                                Source:{" "}
+                                <a
+                                  href={x.digest.sourceUrl}
+                                  target={x.digest.sourceUrl.startsWith("http") ? "_blank" : undefined}
+                                  rel="noreferrer"
+                                >
+                                  {x.digest.sourceTitle} ↗
+                                </a>
+                                <span> &middot; Saved; text alerts start when the text line opens</span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="cc-sub-head">
+                                <span className="cc-sub-label">311 &amp; CITY DIGEST ALERT</span>
+                                <button
+                                  type="button"
+                                  className="cc-sub-dismiss"
+                                  aria-label="Dismiss alert suggestion"
+                                  onClick={() =>
+                                    setThread((t) =>
+                                      t.map((row, idx) =>
+                                        idx === i ? { ...row, suggestionDismissed: true } : row,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
+                              <div className="cc-sub-prompt">
+                                Want a daily or weekly alert for <strong>{x.suggestion.topicLabel}</strong>? Pick a city:
+                              </div>
+                              <div className="cc-sub-controls">
+                                <select
+                                  className="cc-sub-select"
+                                  aria-label="Pick a city for alerts"
+                                  value={x.selectedCity ?? ""}
+                                  onChange={(e) =>
+                                    setThread((t) =>
+                                      t.map((row, idx) =>
+                                        idx === i ? { ...row, selectedCity: e.target.value } : row,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  <option value="">Pick a Bay Area city...</option>
+                                  <optgroup label="Live 311 alerts">
+                                    {cityOptions
+                                      .filter((c) => c.live311)
+                                      .map((c) => (
+                                        <option key={c.key} value={c.key}>
+                                          {c.name} (live 311)
+                                        </option>
+                                      ))}
+                                  </optgroup>
+                                  <optgroup label="All Bay Area cities (open-data digest)">
+                                    {cityOptions
+                                      .filter((c) => !c.live311)
+                                      .map((c) => (
+                                        <option key={c.key} value={c.key}>
+                                          {c.name}
+                                        </option>
+                                      ))}
+                                  </optgroup>
+                                </select>
+
+                                <div className="cc-cadence-group" role="group" aria-label="Alert frequency">
+                                  {(["weekly", "daily"] as const).map((cad) => (
+                                    <button
+                                      key={cad}
+                                      type="button"
+                                      className={(x.selectedCadence ?? "weekly") === cad ? "cc-cadence-btn active" : "cc-cadence-btn"}
+                                      onClick={() =>
+                                        setThread((t) =>
+                                          t.map((row, idx) =>
+                                            idx === i ? { ...row, selectedCadence: cad } : row,
+                                          ),
+                                        )
+                                      }
+                                    >
+                                      {cad === "weekly" ? "Weekly" : "Daily"}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  className="cc-btn-green"
+                                  disabled={!x.selectedCity || x.submittingSub}
+                                  onClick={() => void subscribeFromCard(i)}
+                                >
+                                  {x.submittingSub ? "Loading digest..." : "Subscribe & preview"}
+                                </button>
+                              </div>
+                              {x.subError && <div className="cc-msg-error" style={{ marginTop: 6 }}>{x.subError}</div>}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </React.Fragment>
                   );
                 })}

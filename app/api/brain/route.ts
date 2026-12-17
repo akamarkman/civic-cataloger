@@ -1,5 +1,6 @@
 import { hashSender } from "@/lib/conversations";
 import { replyTo } from "@/lib/reply";
+import { detectSubscriptionSuggestion } from "@/lib/subscriptions";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
       latencyMs: brain?.latencyMs ?? null,
       tokensPerSec: brain?.tokensPerSec ?? null,
       toolCalls: brain?.toolCalls.map((t) => t.name) ?? [],
+      suggestion: detectSubscriptionSuggestion(message, brain?.city ?? null),
     });
   }
 
@@ -52,6 +54,7 @@ export async function POST(request: Request) {
           latencyMs: brain?.latencyMs ?? null,
           tokensPerSec: brain?.tokensPerSec ?? null,
           toolCalls: brain?.toolCalls.map((t) => t.name) ?? [],
+          suggestion: detectSubscriptionSuggestion(message, brain?.city ?? null),
         });
       } catch (e) {
         send("error", { error: (e as Error).message || "Lookup failed" });

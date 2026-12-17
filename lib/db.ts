@@ -97,6 +97,17 @@ create table if not exists webhook_events (
   event_id text primary key,
   received_at timestamptz not null default now()
 );
+create table if not exists subscriptions (
+  id serial primary key,
+  subscriber text not null,
+  channel text not null,
+  city text not null,
+  topic text not null,
+  cadence text not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (subscriber, city, topic)
+);
 -- One-time move (2026-12-13): "palo-alto" was the ArcGIS map data before the city's Junar
 -- portal took that name. Moves earlier ArcGIS records to "palo-alto-gis", a no-op afterwards.
 delete from harvest_state where city = 'palo-alto' and exists (select 1 from datasets where city = 'palo-alto' and platform = 'arcgis');

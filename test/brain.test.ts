@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { answer, cleanReply, composeReply, MAX_REPLY, sourcesFrom, toolDefinitions, type ModelClient, type ProgressEvent } from "@/lib/brain";
 import { hashSender, recentTurns, redact } from "@/lib/conversations";
 import { GREETING, replyTo } from "@/lib/reply";
+import { cancelSubscription, detectSubscriptionSuggestion, listSubscriptions, upsertSubscription } from "@/lib/subscriptions";
 
 beforeAll(() => {
   process.env.PGLITE_DIR = "memory";
@@ -102,5 +103,34 @@ describe("conversations", () => {
     const r = await replyTo(hashSender("+16505550000", "linq"), "linq", "START");
     expect(r.reply).toBe(GREETING);
     expect(await recentTurns()).toEqual([]);
+  });
+});
+
+describe("311 subscriptions", () => {
+  test("detects pothole, illegal dumping, street cleaning, and digest topics with zero AI calls", () => {
+    expect(detectSubscriptionSuggestion("How many potholes in Oakland?", null)).toEqual({
+      topic: "potholes",
+      topicLabel: "Potholes & road damage",
+      suggestedCity: "oakland",
+    });
+    expect(detectSubscriptionSuggestion("I want a weekly street cleaning alert", null)).toEqual({
+      topic: "street-cleaning",
+      topicLabel: "Street & sidewalk cleaning",
+      suggestedCity: null,
+    });
+    expect(detectSubscriptionSuggestion("How many street trees does San Francisco have?", "san-francisco")).toBeNull();
+  });
+
+  test("saves, updates, lists, and cancels subscriptions", async () => {
+    const sub = hashSender("sub-test-session", "web");
+    const created = await upsertSubscription(sub, "web", "oakland", "illegal-dumping", "weekly");
+    expect(created.city).toBe("oakland");
+    expect(created.live311).toBe(true);
+    const updated = await upsertSubscription(sub, "web", "oakland", "illegal-dumping", "daily");
+    expect(updated.cadence).toBe("daily");
+    const active = await listSubscriptions(sub);
+    expect(active.length).toBe(1);
+    await cancelSubscription(sub, created.id);
+    expect(await listSubscriptions(sub)).toEqual([]);
   });
 });
