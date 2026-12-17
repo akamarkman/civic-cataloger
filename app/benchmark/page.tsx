@@ -101,7 +101,7 @@ export default function BenchmarkPage() {
         Most wrong answers came from city knowledge the assistant didn&apos;t have: renamed services, partial years, test records, the city&apos;s own definitions.
         Adding those rules took accuracy from 89% to 98%. Civic Cataloger is built to hold that knowledge for every city. This benchmark measures the gap.
         <div style={{ marginTop: 10, fontSize: 14 }}>
-          <strong>Best experiment:</strong> run it twice. Once with your assistant as it is, then again with Civic Cataloger connected (<a href="/">connection steps</a>), and compare the two on the leaderboard.
+          <strong>Best experiment:</strong> run it twice. Once with your assistant as it is, then again with Civic Cataloger connected (<a href="/catalog">connection steps</a>), and compare the two on the leaderboard.
         </div>
       </section>
 
