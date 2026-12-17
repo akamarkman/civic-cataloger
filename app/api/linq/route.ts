@@ -1,8 +1,8 @@
 import { after } from "next/server";
 import { db } from "@/lib/db";
-import { hashSender } from "@/lib/conversations";
+import { hashSender, resetConversation } from "@/lib/conversations";
 import { incomingText, isStop, sendText, startTyping, verifySignature } from "@/lib/linq";
-import { replyTo } from "@/lib/reply";
+import { GREETING, isStart, replyTo } from "@/lib/reply";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -41,11 +41,18 @@ export async function POST(request: Request) {
   if (!(await firstDelivery(incoming.eventId))) return Response.json({ ok: true, duplicate: true });
   if (isStop(incoming.text)) return Response.json({ ok: true, stopped: true });
 
+  const conversation = hashSender(incoming.sender, "linq");
+  const key = `reply-${incoming.eventId}`;
   after(async () => {
-    await startTyping(incoming.chatId);
-    const conversation = hashSender(incoming.sender, "linq");
+    if (isStart(incoming.text)) {
+      // The greeting needs no lookup: send it at once, and forget the old conversation alongside.
+      await Promise.all([sendText(incoming.chatId, GREETING, key), resetConversation(conversation)]);
+      return;
+    }
+    const typing = startTyping(incoming.chatId);
     const { reply } = await replyTo(conversation, "linq", incoming.text);
-    await sendText(incoming.chatId, reply, `reply-${incoming.eventId}`);
+    await typing;
+    await sendText(incoming.chatId, reply, key);
   });
   return Response.json({ ok: true });
 }
