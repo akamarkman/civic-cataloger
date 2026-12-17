@@ -15,29 +15,30 @@ const CANNOT = /\b(can(no|')t|does(n't| not)|no (data|dataset)|not (in|available
 test.runIf(models.length > 0)("grade models on the benchmark", { timeout: 1800000 }, async () => {
   process.env.PGLITE_DIR = process.env.PGLITE_DIR ?? "memory";
   const truths = Object.fromEntries(await Promise.all(QUESTIONS.map(async (q) => [q.id, await truthFor(q.id)] as const)));
-  const table = [];
-  for (const model of models) {
-    process.env.NEBIUS_MODEL_ID = model;
-    const rows = [];
-    for (const q of QUESTIONS) {
-      let reply = "";
-      let ms = 0;
-      let error: string | null = null;
-      try {
-        const r = await answer(q.text, [], null, nebiusClient());
-        reply = r.reply;
-        ms = r.latencyMs;
-      } catch (e) {
-        error = (e as Error).message;
+  // Models run side by side, questions one after another within each model.
+  const table = await Promise.all(
+    models.map(async (model) => {
+      const rows = [];
+      for (const q of QUESTIONS) {
+        let reply = "";
+        let ms = 0;
+        let error: string | null = null;
+        try {
+          const r = await answer(q.text, [], null, nebiusClient(model));
+          reply = r.reply;
+          ms = r.latencyMs;
+        } catch (e) {
+          error = (e as Error).message;
+        }
+        const s = scoreAnswer(q, truths[q.id], reply, CANNOT.test(reply));
+        rows.push({ id: q.id, accuracy: s.accuracy, ms, reply, expected: truths[q.id].value, error });
+        console.log(`${model} ${q.id} ${s.accuracy} ${ms}ms ${error ?? reply.replace(/\n/g, " ").slice(0, 120)}`);
       }
-      const s = scoreAnswer(q, truths[q.id], reply, CANNOT.test(reply));
-      rows.push({ id: q.id, accuracy: s.accuracy, ms, reply, expected: truths[q.id].value, error });
-      console.log(`${model} ${q.id} ${s.accuracy} ${ms}ms ${error ?? reply.replace(/\n/g, " ").slice(0, 120)}`);
-    }
-    const mean = rows.reduce((a, r) => a + r.accuracy, 0) / rows.length;
-    const times = rows.map((r) => r.ms).sort((a, b) => a - b);
-    table.push({ model, meanAccuracy: Math.round(mean * 10) / 10, medianMs: times[Math.floor(times.length / 2)], maxMs: times[times.length - 1], over15s: times.filter((t) => t > 15000).length, rows });
-  }
+      const mean = rows.reduce((a, r) => a + r.accuracy, 0) / rows.length;
+      const times = rows.map((r) => r.ms).sort((a, b) => a - b);
+      return { model, meanAccuracy: Math.round(mean * 10) / 10, medianMs: times[Math.floor(times.length / 2)], maxMs: times[times.length - 1], over15s: times.filter((t) => t > 15000).length, rows };
+    }),
+  );
   writeFileSync(process.env.BRAIN_BENCHMARK_OUT ?? "/tmp/brain-benchmark.json", JSON.stringify(table, null, 1));
   console.table(table.map(({ rows: _r, ...t }) => t));
 });

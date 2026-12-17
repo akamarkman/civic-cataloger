@@ -92,9 +92,9 @@ export interface ModelClient {
 }
 
 /** Nebius Token Factory, OpenAI-compatible chat completions. Key and model come from env. */
-export function nebiusClient(): ModelClient {
+export function nebiusClient(modelId?: string): ModelClient {
   const key = process.env.NEBIUS_API_KEY;
-  const model = process.env.NEBIUS_MODEL_ID;
+  const model = modelId ?? process.env.NEBIUS_MODEL_ID;
   const base = process.env.NEBIUS_BASE_URL || "https://api.tokenfactory.nebius.com/v1";
   if (!key || !model) throw new Error("NEBIUS_API_KEY and NEBIUS_MODEL_ID must be set");
   return {
