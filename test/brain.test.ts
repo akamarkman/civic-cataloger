@@ -66,6 +66,8 @@ describe("privacy", () => {
     const a = hashSender("+16505551234", "linq");
     expect(a).toMatch(/^u_[0-9a-f]{24}$/);
     expect(hashSender("+1 650-555-1234", "linq")).toBe(a);
+    expect(hashSender("alice@example.com", "linq")).not.toBe(hashSender("bob@example.com", "linq"));
+    expect(hashSender("Alice@Example.com", "linq")).toBe(hashSender("alice@example.com", "linq"));
     expect(a).not.toContain("6505551234");
   });
 });

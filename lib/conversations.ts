@@ -17,7 +17,9 @@ function hashSecret(): string {
 
 /** A stable id for a sender that cannot be turned back into the number: u_ plus 24 hex characters. */
 export function hashSender(sender: string, channel: Channel): string {
-  const normalized = channel === "linq" ? sender.replace(/[^\d+]/g, "") : sender;
+  // A phone number loses its spacing and punctuation; an iMessage email address is only lowercased,
+  // so two different email senders never collapse into one conversation.
+  const normalized = channel !== "linq" ? sender : sender.includes("@") ? sender.trim().toLowerCase() : sender.replace(/[^\d+]/g, "");
   return `u_${createHmac("sha256", hashSecret()).update(`${channel}:${normalized}`).digest("hex").slice(0, 24)}`;
 }
 
