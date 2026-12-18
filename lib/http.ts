@@ -75,3 +75,12 @@ export function isoFromMillis(value: unknown): string | null {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
   return new Date(value).toISOString();
 }
+
+/** Resolves with the promise, or rejects with `message` once `ms` have passed. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, message = `No answer within ${ms / 1000} seconds`): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
+}

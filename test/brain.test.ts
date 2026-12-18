@@ -78,7 +78,7 @@ describe("answer loop", () => {
     const model = scripted([{ tool: { name: "harvest_portal", args: { city: "palo-alto" } } }, { content: "I could not find that." }]);
     const result = await answer("anything", [], null, model);
     expect(result.reply).toBe("I could not find that.");
-    expect(result.toolCalls).toEqual([{ name: "harvest_portal", args: { city: "palo-alto" }, ok: false }]);
+    expect(result.toolCalls).toEqual([{ name: "harvest_portal", args: { city: "palo-alto" }, ok: false, ms: expect.any(Number) }]);
     const toolMessage = (model.seen[1] as { role: string; content: string }[]).find((m) => m.role === "tool");
     expect(toolMessage?.content).toContain("Unknown tool");
   });

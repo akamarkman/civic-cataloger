@@ -16,6 +16,7 @@ import {
   writeEntry,
 } from "./catalog";
 import { db } from "./db";
+import { withTimeout } from "./http";
 import { toDcat, toMarcCollection, toMarkdown } from "./export";
 import { PLACES, PORTALS, getPortal, sourceName, sourcesFor } from "./portals";
 import { cleanDescription, queryWords, relatedWords, searchSaved, shorten } from "./search";
@@ -42,10 +43,6 @@ export function serverInstructions(canWrite: boolean): string {
 6. To catalog a whole city: harvest_portal until done, then list_catalog with filter "uncataloged" and work through datasets: profile_dataset, look at sample rows, write_catalog_entry. catalog_status shows progress.
 
 ${ANSWER_RULES}`;
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`No answer within ${ms / 1000} seconds`)), ms))]);
 }
 
 function text(value: unknown) {
@@ -202,7 +199,8 @@ async function realLabels(
   await Promise.all(
     fields.map(async (field) => {
       try {
-        const { rows } = await adapter.rows(portal, meta, { limit: 40, offset: 0, groupBy: field });
+        // Grouping a whole dataset can be slow on a cold server: a hint is not worth a long wait.
+        const { rows } = await withTimeout(adapter.rows(portal, meta, { limit: 40, offset: 0, groupBy: field }), 3000);
         out[field] = rows.map((r) => r[field]).filter((v) => v !== undefined && v !== null);
       } catch {
         // A field that cannot be grouped is left out; the zero still stands.

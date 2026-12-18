@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { PLACES } from "./portals";
+import { withTimeout } from "./http";
 import { registerTools } from "./tools";
 
 type ToolHandler = (args: Record<string, unknown>) => Promise<{ content: { type: string; text: string }[]; isError?: boolean }>;
@@ -54,11 +55,13 @@ export interface BrainResult {
   latencyMs: number;
   modelMs: number;
   tokensPerSec: number | null;
-  toolCalls: { name: string; args: Record<string, unknown>; ok: boolean }[];
+  toolCalls: { name: string; args: Record<string, unknown>; ok: boolean; ms?: number }[];
 }
 
 const MAX_MODEL_CALLS = 5;
-const DEADLINE_MS = 12000;
+// A text can wait up to a minute (the route's maxDuration is 60 s); most answers take 2-5 s,
+// and this only bounds the slow ones, which do better answering late than giving up.
+const DEADLINE_MS = 25000;
 const MAX_TOOL_RESULT = 6000;
 export const MAX_REPLY = 320;
 
@@ -70,7 +73,7 @@ function systemPrompt(city: string | null): string {
 Places you can look up (pass the key): ${places}.
 ${city ? `The conversation so far is about: ${city}. Use it when the question names no place.` : "If the question names no place and none was discussed, ask which city in one short sentence."}
 
-How to work: search_datasets to find the dataset, get_dataset only when you need column names, then query_dataset for the actual number (count_only for counts, group_by for "most common" on Socrata places). Category labels are the city's own words, not the question's (San Francisco 311 files potholes as service_name 'Street Defect' with service_subtype 'pavement_defect', not "pothole"; the same subtype under 'Sidewalk and Curb' is sidewalks): before filtering on a category or type field you have not seen values for, group_by that field once to see its real values. If a count comes back 0, read realValues and retry with the right label instead of answering 0. Use as few tool calls as possible. Never guess a number: every number in your reply must come from a tool result in this conversation.
+How to work: search_datasets to find the dataset, get_dataset only when you need column names, then query_dataset for the actual number (count_only for counts, group_by for "most common" on Socrata places). Category labels are the city's own words, not the question's (San Francisco 311 files potholes as service_name 'Street Defect' with service_subtype 'pavement_defect', not "pothole"; the same subtype under 'Sidewalk and Curb' is sidewalks; its open/closed field is status_description, not status; 'Street Defects' is the name used before June 2024, and its thousands of cases still marked Open are leftovers, so open potholes are service_name = 'Street Defect' AND service_subtype = 'pavement_defect' AND status_description = 'Open'): before filtering on a category or type field you have not seen values for, group_by that field once to see its real values. If a count comes back 0, read realValues and retry with the right label instead of answering 0. Use as few tool calls as possible. Never guess a number: every number in your reply must come from a tool result in this conversation.
 
 How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period, then what was counted: the filters you applied in plain words (for example "all pothole reports, open and closed" or "only open requests"), or "all records" if you applied none, so the reader can sanity-check the number. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found.`;
 }
@@ -239,13 +242,16 @@ export async function answer(
         let args: Record<string, unknown> = {};
         let output: string;
         let ok = false;
+        const toolStarted = Date.now();
         try {
           args = JSON.parse(c.function.arguments || "{}");
           const tool = BRAIN_TOOLS.includes(c.function.name as (typeof BRAIN_TOOLS)[number]) ? tools().get(c.function.name) : undefined;
           if (!tool) throw new Error(`Unknown tool ${c.function.name}`);
           const parsed = tool.schema.parse(args) as Record<string, unknown>;
           onProgress?.(progressForTool(c.function.name, parsed));
-          const result = await tool.handler(parsed);
+          // A slow city server must not eat the time left to write the answer.
+          const toolBudget = Math.max(DEADLINE_MS - (Date.now() - started) - 4000, 2000);
+          const result = await withTimeout(tool.handler(parsed), toolBudget, `The city's server took over ${Math.round(toolBudget / 1000)} s to answer this lookup.`);
           output = result.content.map((x) => x.text).join("\n");
           ok = !result.isError;
           if (ok) {
@@ -263,7 +269,7 @@ export async function answer(
         } catch (e) {
           output = `Error: ${(e as Error).message}`;
         }
-        toolCalls.push({ name: c.function.name, args, ok });
+        toolCalls.push({ name: c.function.name, args, ok, ms: Date.now() - toolStarted });
         return { role: "tool" as const, tool_call_id: c.id, content: clip(output, MAX_TOOL_RESULT) };
       }),
     );

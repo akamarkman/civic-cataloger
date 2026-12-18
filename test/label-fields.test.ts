@@ -14,3 +14,11 @@ describe("labelFields", () => {
     expect(labelFields(undefined)).toEqual([]);
   });
 });
+
+describe("withTimeout", () => {
+  test("passes a fast result through and rejects a slow one with the message", async () => {
+    const { withTimeout } = await import("@/lib/http");
+    await expect(withTimeout(Promise.resolve(7), 50)).resolves.toBe(7);
+    await expect(withTimeout(new Promise(() => {}), 20, "too slow")).rejects.toThrow("too slow");
+  });
+});
