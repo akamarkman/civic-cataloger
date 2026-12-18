@@ -4,7 +4,7 @@ import { hashSender, resetConversation } from "@/lib/conversations";
 import { incomingText, isStop, sendText, startTyping, verifySignature } from "@/lib/linq";
 import { GREETING, isStart, replyTo } from "@/lib/reply";
 import { countTexter } from "@/lib/shipmas";
-import { cancelAllSubscriptions, handleLinqSubscriptionCommand } from "@/lib/subscriptions";
+import { cancelAllSubscriptions, clearSubscriptionFlow, handleLinqSubscriptionCommand } from "@/lib/subscriptions";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -47,6 +47,7 @@ export async function POST(request: Request) {
   if (isStop(incoming.text)) {
     const wantsUnsubReply = /^\s*unsubscribe\b/i.test(incoming.text);
     after(async () => {
+      await clearSubscriptionFlow(conversation);
       const n = await cancelAllSubscriptions(conversation);
       if (wantsUnsubReply) {
         const msg = n > 0
@@ -62,7 +63,11 @@ export async function POST(request: Request) {
   after(async () => {
     if (isStart(incoming.text)) {
       // The greeting needs no lookup: send it at once, and forget the old conversation alongside.
-      await Promise.all([sendText(incoming.chatId, GREETING, key), resetConversation(conversation)]);
+      await Promise.all([
+        sendText(incoming.chatId, GREETING, key),
+        resetConversation(conversation),
+        clearSubscriptionFlow(conversation),
+      ]);
       return;
     }
     const subReply = await handleLinqSubscriptionCommand(conversation, incoming.chatId, incoming.text);

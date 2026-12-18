@@ -112,6 +112,13 @@ create table if not exists subscriptions (
 );
 alter table subscriptions add column if not exists chat_id text;
 alter table subscriptions add column if not exists last_sent_at timestamptz;
+create table if not exists subscription_flows (
+  subscriber text primary key,
+  step text not null,
+  topic text,
+  city text,
+  updated_at timestamptz not null default now()
+);
 -- One-time move (2026-12-13): "palo-alto" was the ArcGIS map data before the city's Junar
 -- portal took that name. Moves earlier ArcGIS records to "palo-alto-gis", a no-op afterwards.
 delete from harvest_state where city = 'palo-alto' and exists (select 1 from datasets where city = 'palo-alto' and platform = 'arcgis');

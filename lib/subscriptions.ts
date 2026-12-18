@@ -611,12 +611,67 @@ export function buildSubscribeTextCommand(
 }
 
 export type ParsedTextSubscriptionCommand =
-  | { action: "subscribe"; city: string; topic: SubscriptionTopic; cadence: SubscriptionCadence }
+  | {
+      action: "subscribe";
+      city: string | null;
+      topic: SubscriptionTopic | null;
+      cadence: SubscriptionCadence | null;
+      hazardMenu?: boolean;
+    }
   | { action: "list" }
   | { action: "unsubscribe" }
   | { action: "help" };
 
-/** Parses SUBSCRIBE / ALERTS / UNSUBSCRIBE text commands with zero AI tokens. */
+function matchCityInText(raw: string): string | null {
+  const lower = raw.toLowerCase();
+  for (const p of PLACES) {
+    const shortName = p.name.replace(/, CA$/, "").toLowerCase();
+    if (lower.includes(shortName) || lower.includes(p.key.replace(/-/g, " "))) {
+      return p.key;
+    }
+  }
+  for (const [re, key] of CITY_SHORTHANDS) {
+    if (re.test(raw)) return key;
+  }
+  return null;
+}
+
+function matchTopicInText(raw: string): SubscriptionTopic | null {
+  const lower = raw.toLowerCase();
+  for (const t of SUBSCRIPTION_TOPICS) {
+    if (lower.includes(t.id) || lower.includes(t.id.replace(/-/g, " "))) {
+      return t.id;
+    }
+  }
+  if (/\b(quakes?|earthquakes?|seismic)\b/i.test(raw)) return "earthquakes";
+  if (/\b(weather|storms?|wind|flood\s+alert|outages?)\b/i.test(raw)) return "weather-alerts";
+  if (/\b(potholes?|pavement|road\s+damage)\b/i.test(raw)) return "potholes";
+  if (/\b(dumping|trash|garbage|litter)\b/i.test(raw)) return "illegal-dumping";
+  if (/\b(clean|cleaning|sweep)\b/i.test(raw)) return "street-cleaning";
+  if (/\b(cars?|vehicles?|parking)\b/i.test(raw)) return "abandoned-vehicles";
+  if (/\b(encampments?|homeless|tent)\b/i.test(raw)) return "encampments";
+  if (/\b(graffiti|tagging|vandalism)\b/i.test(raw)) return "graffiti";
+  if (/\b(drains?|flooding|sewers?|drainage)\b/i.test(raw)) return "storm-drains";
+  if (/\b(streetlights?|street\s+lights?|trees?|branches?)\b/i.test(raw)) return "streetlights-trees";
+  if (/\b(digest)\b/i.test(raw)) return "city-digest";
+  return null;
+}
+
+function matchCadenceInText(raw: string): SubscriptionCadence | null {
+  if (/\bdaily\b/i.test(raw)) return "daily";
+  if (/\bweekly\b/i.test(raw)) return "weekly";
+  return null;
+}
+
+function isRegionalTopic(topic: SubscriptionTopic): boolean {
+  return topic === "earthquakes" || topic === "weather-alerts";
+}
+
+function bayAreaCityKey(): string {
+  return PLACES.some((p) => p.key === "bay-area") ? "bay-area" : "san-francisco";
+}
+
+/** Parses SUBSCRIBE / ALERTS / ALERTS OFF text commands with zero AI tokens. */
 export function parseTextSubscriptionCommand(raw: string): ParsedTextSubscriptionCommand | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -632,59 +687,111 @@ export function parseTextSubscriptionCommand(raw: string): ParsedTextSubscriptio
   }
 
   const rest = trimmed.replace(/^(subscribe|sub|alert|alerts)\b/i, "").trim();
-  if (!rest) return { action: "help" };
-
-  const cadence: SubscriptionCadence = /\bdaily\b/i.test(rest) ? "daily" : "weekly";
-  const lower = rest.toLowerCase();
-
-  let topic: SubscriptionTopic | null = null;
-  for (const t of SUBSCRIPTION_TOPICS) {
-    if (lower.includes(t.id) || lower.includes(t.id.replace(/-/g, " "))) {
-      topic = t.id;
-      break;
-    }
-  }
-  if (!topic) {
-    if (/\b(quakes?|earthquakes?|seismic)\b/i.test(rest)) topic = "earthquakes";
-    else if (/\b(hazards?|weather|storms?|wind|flood\s+alert)\b/i.test(rest)) topic = "weather-alerts";
-  }
-  if (!topic) {
-    const detected = detectSubscriptionSuggestion(rest, null);
-    if (detected) topic = detected.topic;
-  }
-  if (!topic) {
-    if (/\b(dumping|trash|garbage)\b/i.test(rest)) topic = "illegal-dumping";
-    else if (/\b(clean|cleaning|sweep)\b/i.test(rest)) topic = "street-cleaning";
-    else if (/\b(cars?|vehicles?|parking)\b/i.test(rest)) topic = "abandoned-vehicles";
-    else if (/\b(drains?|flood|sewer)\b/i.test(rest)) topic = "storm-drains";
-    else if (/\b(lights?|trees?)\b/i.test(rest)) topic = "streetlights-trees";
+  if (!rest || /^(to\s+)?(alerts?|311|updates?|menu)\s*[.?!]?$/i.test(rest)) {
+    return { action: "help" };
   }
 
-  let city: string | null = null;
-  for (const p of PLACES) {
-    const shortName = p.name.replace(/, CA$/, "").toLowerCase();
-    if (lower.includes(shortName) || lower.includes(p.key.replace(/-/g, " "))) {
-      city = p.key;
-      break;
-    }
-  }
-  if (!city) {
-    for (const [re, key] of CITY_SHORTHANDS) {
-      if (re.test(rest)) {
-        city = key;
-        break;
-      }
-    }
+  const cadence = matchCadenceInText(rest);
+  const topic = matchTopicInText(rest);
+  const city = matchCityInText(rest);
+
+  // "Subscribe hazard alerts" (without specifying earthquakes vs storms) -> show hazard picker
+  if (!topic && /\bhazards?\b/i.test(rest)) {
+    return { action: "subscribe", city: bayAreaCityKey(), topic: null, cadence, hazardMenu: true };
   }
 
-  if (!city && (topic === "earthquakes" || topic === "weather-alerts")) {
-    city = PLACES.some((p) => p.key === "bay-area") ? "bay-area" : "san-francisco";
+  if (!topic && !city) {
+    return { action: "help" };
   }
-  if (!city && !topic) return { action: "help" };
-  if (!city) city = "san-francisco";
-  if (!topic) topic = "city-digest";
 
-  return { action: "subscribe", city, topic, cadence };
+  const resolvedCity = !city && topic && isRegionalTopic(topic) ? bayAreaCityKey() : city;
+  return { action: "subscribe", city: resolvedCity, topic, cadence };
+}
+
+type FlowStep = "topic" | "hazard" | "city" | "cadence";
+
+interface SubscriptionFlow {
+  step: FlowStep;
+  topic: SubscriptionTopic | null;
+  city: string | null;
+}
+
+const FLOW_TTL_MS = 15 * 60 * 1000;
+
+async function loadSubscriptionFlow(subscriber: string): Promise<SubscriptionFlow | null> {
+  const query = await db();
+  const rows = await query(
+    `select step, topic, city, updated_at from subscription_flows where subscriber = $1`,
+    [subscriber],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  const age = Date.now() - new Date(String(r.updated_at)).getTime();
+  if (!Number.isFinite(age) || age > FLOW_TTL_MS) {
+    await clearSubscriptionFlow(subscriber);
+    return null;
+  }
+  return {
+    step: r.step as FlowStep,
+    topic: r.topic ? (String(r.topic) as SubscriptionTopic) : null,
+    city: r.city ? String(r.city) : null,
+  };
+}
+
+async function saveSubscriptionFlow(
+  subscriber: string,
+  step: FlowStep,
+  topic: SubscriptionTopic | null,
+  city: string | null,
+): Promise<void> {
+  const query = await db();
+  await query(
+    `insert into subscription_flows (subscriber, step, topic, city, updated_at)
+     values ($1, $2, $3, $4, now())
+     on conflict (subscriber)
+     do update set step = excluded.step, topic = excluded.topic, city = excluded.city, updated_at = now()`,
+    [subscriber, step, topic, city],
+  );
+}
+
+export async function clearSubscriptionFlow(subscriber: string): Promise<void> {
+  const query = await db();
+  await query(`delete from subscription_flows where subscriber = $1`, [subscriber]);
+}
+
+function renderTopicMenu(): string {
+  const items = SUBSCRIPTION_TOPICS.map((t, idx) => `${idx + 1}. ${t.label}`);
+  return [
+    "Pick an alert topic (reply with a number 1-11):",
+    ...items,
+    'Or skip ahead with e.g. "SUBSCRIBE SF potholes weekly".',
+  ].join("\n");
+}
+
+function renderHazardMenu(): string {
+  return [
+    "Pick a Bay Area hazard alert (reply 1 or 2):",
+    "1. Bay Area earthquakes (USGS)",
+    "2. Storm, wind & flood alerts (NWS)",
+  ].join("\n");
+}
+
+function renderCityMenu(topic: SubscriptionTopic): string {
+  const lines = LIVE_311_CITY_KEYS.map((key, idx) => `${idx + 1}. ${placeNameFor(key)} (live 311)`);
+  return [
+    `${topicLabelFor(topic)} — which city? (reply 1-5 or type any Bay Area city):`,
+    ...lines,
+    "Other Bay Area cities (e.g. Redwood City, Fremont) get an open-data digest.",
+  ].join("\n");
+}
+
+function renderCadenceMenu(city: string, topic: SubscriptionTopic): string {
+  const target = isRegionalTopic(topic) ? topicLabelFor(topic) : `${placeNameFor(city)} — ${topicLabelFor(topic)}`;
+  return [
+    `${target}. How often? (reply 1 or 2):`,
+    "1. Daily (every morning)",
+    "2. Weekly (once a week)",
+  ].join("\n");
 }
 
 /** Formats a live digest into crisp plain text suitable for iMessage / SMS. */
@@ -706,44 +813,159 @@ export function formatDigestForText(digest: DigestPreview, prefix?: string): str
   return lines.join("\n");
 }
 
-/** Handles SUBSCRIBE / ALERTS / ALERTS OFF commands on the Linq text line (0 AI tokens). */
+async function finishLinqSubscribe(
+  subscriber: string,
+  chatId: string,
+  city: string,
+  topic: SubscriptionTopic,
+  cadence: SubscriptionCadence,
+): Promise<string> {
+  await clearSubscriptionFlow(subscriber);
+  const saved = await upsertSubscription(subscriber, "linq", city, topic, cadence, chatId);
+  const digest = await buildLiveDigest(saved.city, saved.topic, saved.cadence);
+  await markSubscriptionSent(saved.id);
+  const header = `Subscribed (${saved.cadence}) to ${saved.cityName} — ${saved.topicLabel}. Here is your latest update:`;
+  return formatDigestForText(digest, header);
+}
+
+async function advanceSubscriptionFlow(
+  subscriber: string,
+  chatId: string,
+  flow: SubscriptionFlow,
+  text: string,
+): Promise<string | null> {
+  const trimmed = text.trim();
+  const numMatch = /^(\d{1,2})\s*[.)]?$/.exec(trimmed);
+  const num = numMatch ? Number(numMatch[1]) : null;
+
+  if (flow.step === "topic") {
+    let picked: SubscriptionTopic | null = null;
+    if (num !== null && num >= 1 && num <= SUBSCRIPTION_TOPICS.length) {
+      picked = SUBSCRIPTION_TOPICS[num - 1].id;
+    } else if (trimmed.length <= 40) {
+      picked = matchTopicInText(trimmed);
+    }
+    if (!picked) {
+      await clearSubscriptionFlow(subscriber);
+      return null;
+    }
+    if (isRegionalTopic(picked)) {
+      const city = bayAreaCityKey();
+      await saveSubscriptionFlow(subscriber, "cadence", picked, city);
+      return renderCadenceMenu(city, picked);
+    }
+    if (flow.city) {
+      await saveSubscriptionFlow(subscriber, "cadence", picked, flow.city);
+      return renderCadenceMenu(flow.city, picked);
+    }
+    await saveSubscriptionFlow(subscriber, "city", picked, null);
+    return renderCityMenu(picked);
+  }
+
+  if (flow.step === "hazard") {
+    let picked: SubscriptionTopic | null = null;
+    if (num === 1 || /\b(quake|earthquake)\b/i.test(trimmed)) picked = "earthquakes";
+    else if (num === 2 || /\b(storm|weather|wind|flood)\b/i.test(trimmed)) picked = "weather-alerts";
+    if (!picked) {
+      await clearSubscriptionFlow(subscriber);
+      return null;
+    }
+    const city = bayAreaCityKey();
+    await saveSubscriptionFlow(subscriber, "cadence", picked, city);
+    return renderCadenceMenu(city, picked);
+  }
+
+  if (flow.step === "city" && flow.topic) {
+    let pickedCity: string | null = null;
+    if (num !== null && num >= 1 && num <= LIVE_311_CITY_KEYS.length) {
+      pickedCity = LIVE_311_CITY_KEYS[num - 1];
+    } else if (trimmed.length <= 40) {
+      pickedCity = matchCityInText(trimmed);
+    }
+    if (!pickedCity) {
+      await clearSubscriptionFlow(subscriber);
+      return null;
+    }
+    await saveSubscriptionFlow(subscriber, "cadence", flow.topic, pickedCity);
+    return renderCadenceMenu(pickedCity, flow.topic);
+  }
+
+  if (flow.step === "cadence" && flow.topic && flow.city) {
+    let cadence: SubscriptionCadence | null = null;
+    if (num === 1 || /^\s*daily\s*[.!]?\s*$/i.test(trimmed)) cadence = "daily";
+    else if (num === 2 || /^\s*weekly\s*[.!]?\s*$/i.test(trimmed)) cadence = "weekly";
+    if (!cadence) {
+      await clearSubscriptionFlow(subscriber);
+      return null;
+    }
+    return finishLinqSubscribe(subscriber, chatId, flow.city, flow.topic, cadence);
+  }
+
+  await clearSubscriptionFlow(subscriber);
+  return null;
+}
+
+/** Handles SUBSCRIBE / ALERTS / ALERTS OFF commands and interactive menu replies (0 AI tokens). */
 export async function handleLinqSubscriptionCommand(
   subscriber: string,
   chatId: string,
   text: string,
 ): Promise<string | null> {
   const cmd = parseTextSubscriptionCommand(text);
-  if (!cmd) return null;
 
-  if (cmd.action === "help") {
-    return [
-      "To get automatic 311 & Bay Area hazard updates, text:",
-      '- "SUBSCRIBE SF potholes weekly"',
-      '- "SUBSCRIBE Oakland dumping daily"',
-      '- "SUBSCRIBE earthquakes daily"',
-      "Reply ALERTS to view yours or ALERTS OFF to turn them off.",
-    ].join("\n");
-  }
-
-  if (cmd.action === "unsubscribe") {
-    const count = await cancelAllSubscriptions(subscriber);
-    return count > 0
-      ? `Turned off ${count} alert${count === 1 ? "" : "s"}. You can still ask questions anytime, or text SUBSCRIBE to restart.`
-      : "You don't have any active alerts right now.";
-  }
-
-  if (cmd.action === "list") {
-    const active = await listSubscriptions(subscriber);
-    if (active.length === 0) {
-      return 'No active alerts yet. Try texting "SUBSCRIBE SF potholes weekly" or "SUBSCRIBE earthquakes daily".';
+  if (cmd) {
+    if (cmd.action === "unsubscribe") {
+      await clearSubscriptionFlow(subscriber);
+      const count = await cancelAllSubscriptions(subscriber);
+      return count > 0
+        ? `Turned off ${count} alert${count === 1 ? "" : "s"}. You can still ask questions anytime, or text SUBSCRIBE to pick new alerts.`
+        : "You don't have any active alerts right now.";
     }
-    const items = active.map((s) => `- ${s.cityName}: ${s.topicLabel} (${s.cadence})`);
-    return ["Your active alerts:", ...items, "Reply ALERTS OFF to turn all alerts off."].join("\n");
+
+    if (cmd.action === "list") {
+      await clearSubscriptionFlow(subscriber);
+      const active = await listSubscriptions(subscriber);
+      if (active.length === 0) {
+        return "No active alerts yet. Text SUBSCRIBE to pick a topic and city.";
+      }
+      const items = active.map((s) => `- ${s.cityName}: ${s.topicLabel} (${s.cadence})`);
+      return ["Your active alerts:", ...items, "Reply ALERTS OFF to turn all alerts off, or SUBSCRIBE to add another."].join("\n");
+    }
+
+    if (cmd.action === "help") {
+      await saveSubscriptionFlow(subscriber, "topic", null, null);
+      return renderTopicMenu();
+    }
+
+    if (cmd.hazardMenu) {
+      await saveSubscriptionFlow(subscriber, "hazard", null, bayAreaCityKey());
+      return renderHazardMenu();
+    }
+
+    // Topic missing, city given (e.g. "SUBSCRIBE SF") -> pick topic for that city
+    if (!cmd.topic) {
+      await saveSubscriptionFlow(subscriber, "topic", null, cmd.city);
+      return renderTopicMenu();
+    }
+
+    // City missing for non-regional topic (e.g. "SUBSCRIBE potholes") -> pick city
+    if (!cmd.city) {
+      await saveSubscriptionFlow(subscriber, "city", cmd.topic, null);
+      return renderCityMenu(cmd.topic);
+    }
+
+    // Cadence missing (e.g. "SUBSCRIBE SF potholes" or "SUBSCRIBE earthquakes") -> pick daily/weekly
+    if (!cmd.cadence) {
+      await saveSubscriptionFlow(subscriber, "cadence", cmd.topic, cmd.city);
+      return renderCadenceMenu(cmd.city, cmd.topic);
+    }
+
+    // All three specified in one shot -> subscribe immediately
+    return finishLinqSubscribe(subscriber, chatId, cmd.city, cmd.topic, cmd.cadence);
   }
 
-  const saved = await upsertSubscription(subscriber, "linq", cmd.city, cmd.topic, cmd.cadence, chatId);
-  const digest = await buildLiveDigest(saved.city, saved.topic, saved.cadence);
-  await markSubscriptionSent(saved.id);
-  const header = `Subscribed (${saved.cadence}) to ${saved.cityName} — ${saved.topicLabel}. Here is your latest update:`;
-  return formatDigestForText(digest, header);
+  // No explicit command: check if the user is answering an active subscription menu prompt.
+  const flow = await loadSubscriptionFlow(subscriber);
+  if (!flow) return null;
+  return advanceSubscriptionFlow(subscriber, chatId, flow, text);
 }

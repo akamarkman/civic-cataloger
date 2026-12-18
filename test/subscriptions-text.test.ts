@@ -4,6 +4,7 @@ import {
   buildSubscribeTextCommand,
   cancelAllSubscriptions,
   formatDigestForText,
+  handleLinqSubscriptionCommand,
   listDueLinqSubscriptions,
   listSubscriptions,
   markSubscriptionSent,
@@ -12,7 +13,7 @@ import {
 } from "../lib/subscriptions";
 
 describe("parseTextSubscriptionCommand", () => {
-  it("parses city + topic + cadence commands", () => {
+  it("parses full one-line shortcuts and partial commands", () => {
     expect(parseTextSubscriptionCommand("SUBSCRIBE SF potholes weekly")).toEqual({
       action: "subscribe",
       city: "san-francisco",
@@ -35,23 +36,25 @@ describe("parseTextSubscriptionCommand", () => {
       action: "subscribe",
       city: "san-jose",
       topic: "street-cleaning",
-      cadence: "weekly",
+      cadence: null,
     });
     expect(parseTextSubscriptionCommand("Subscribe hazard alerts")).toEqual({
       action: "subscribe",
       city: "bay-area",
-      topic: "weather-alerts",
-      cadence: "weekly",
+      topic: null,
+      cadence: null,
+      hazardMenu: true,
     });
   });
 
-  it("handles list, unsubscribe, help, and ignores normal questions", () => {
+  it("handles list, unsubscribe, menu triggers, and ignores normal questions", () => {
     expect(parseTextSubscriptionCommand("ALERTS")).toEqual({ action: "list" });
     expect(parseTextSubscriptionCommand("my subscriptions")).toEqual({ action: "list" });
     expect(parseTextSubscriptionCommand("ALERTS OFF")).toEqual({ action: "unsubscribe" });
     expect(parseTextSubscriptionCommand("PAUSE ALERTS")).toEqual({ action: "unsubscribe" });
     expect(parseTextSubscriptionCommand("UNSUBSCRIBE")).toEqual({ action: "unsubscribe" });
     expect(parseTextSubscriptionCommand("SUBSCRIBE")).toEqual({ action: "help" });
+    expect(parseTextSubscriptionCommand("SUBSCRIBE alerts")).toEqual({ action: "help" });
     expect(parseTextSubscriptionCommand("How many open potholes does SF have?")).toBeNull();
   });
 
@@ -78,6 +81,39 @@ describe("parseTextSubscriptionCommand", () => {
     expect(msg).toContain("42 new pothole reports");
     expect(msg).toContain("Source: https://data.sfgov.org/d/vw6y-z8j6");
     expect(msg).toContain("ALERTS OFF");
+  });
+});
+
+describe("interactive iMessage subscription menu", () => {
+  it("walks topic -> city -> cadence and lets normal questions escape cleanly", async () => {
+    const sub = `test-menu-${Date.now()}`;
+    const step1 = await handleLinqSubscriptionCommand(sub, "chat_menu", "SUBSCRIBE");
+    expect(step1).toContain("1. Potholes & road damage");
+    expect(step1).toContain("9. Bay Area earthquakes (USGS)");
+
+    const step2 = await handleLinqSubscriptionCommand(sub, "chat_menu", "1");
+    expect(step2).toContain("which city?");
+    expect(step2).toContain("1. San Francisco (live 311)");
+
+    const step3 = await handleLinqSubscriptionCommand(sub, "chat_menu", "2");
+    expect(step3).toContain("Oakland — Potholes & road damage");
+    expect(step3).toContain("1. Daily");
+    expect(step3).toContain("2. Weekly");
+
+    // Asking a normal question exits the menu cleanly instead of trapping the user
+    const escaped = await handleLinqSubscriptionCommand(sub, "chat_menu", "How many street trees does SF have?");
+    expect(escaped).toBeNull();
+  });
+
+  it("handles Subscribe hazard alerts -> hazard 1/2 -> cadence menu", async () => {
+    const sub = `test-hazard-${Date.now()}`;
+    const step1 = await handleLinqSubscriptionCommand(sub, "chat_haz", "Subscribe hazard alerts");
+    expect(step1).toContain("1. Bay Area earthquakes (USGS)");
+    expect(step1).toContain("2. Storm, wind & flood alerts (NWS)");
+
+    const step2 = await handleLinqSubscriptionCommand(sub, "chat_haz", "1");
+    expect(step2).toContain("Bay Area earthquakes (USGS)");
+    expect(step2).toContain("1. Daily");
   });
 });
 
