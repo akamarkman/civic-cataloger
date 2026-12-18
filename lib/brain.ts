@@ -72,7 +72,7 @@ ${city ? `The conversation so far is about: ${city}. Use it when the question na
 
 How to work: search_datasets to find the dataset, get_dataset only when you need column names, then query_dataset for the actual number (count_only for counts, group_by for "most common" on Socrata places). Use as few tool calls as possible. Never guess a number: every number in your reply must come from a tool result in this conversation.
 
-How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found.`;
+How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period, then what was counted: the filters you applied in plain words (for example "all pothole reports, open and closed" or "only open requests"), or "all records" if you applied none, so the reader can sanity-check the number. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found.`;
 }
 
 interface ChatMessage {
