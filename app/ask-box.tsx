@@ -91,6 +91,7 @@ interface ExampleShowcaseItem {
   pill?: string;
   question: string;
   answer: string;
+  shortAnswer: string;
   sourceLabel: string;
   sourceUrl: string;
   smsCommand?: string;
@@ -101,12 +102,14 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
     pill: "Open potholes in SF",
     question: "How many open pothole reports does SF have?",
     answer: "574 open pothole reports in San Francisco (Street Defect: pavement defect, status Open).",
+    shortAnswer: "574 open",
     sourceLabel: "data.sfgov.org",
     sourceUrl: "https://data.sfgov.org/d/vw6y-z8j6",
   },
   {
     question: "SUBSCRIBE SF potholes weekly",
     answer: "Subscribed (weekly) to San Francisco — Potholes & road damage. Latest 7 days: 197 cases. Reply UNSUBSCRIBE anytime.",
+    shortAnswer: "Weekly 311 alert (197 / 7d)",
     sourceLabel: "data.sfgov.org",
     sourceUrl: "https://data.sfgov.org/d/vw6y-z8j6",
     smsCommand: "SUBSCRIBE SF potholes weekly",
@@ -115,6 +118,7 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
     pill: "SF street trees",
     question: "How many street trees does San Francisco have?",
     answer: "144,734 street trees in San Francisco's Street Tree Inventory.",
+    shortAnswer: "144,734 trees",
     sourceLabel: "data.sfgov.org",
     sourceUrl: "https://data.sfgov.org/d/tkzw-k3nq",
   },
@@ -122,12 +126,14 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
     pill: "San Jose poor streets",
     question: "How many street segments in San Jose are rated Poor?",
     answer: "1,904 street segments rated Poor in San Jose's Pavement Conditions Index.",
+    shortAnswer: "1,904 segments",
     sourceLabel: "data.sanjoseca.gov",
     sourceUrl: "https://data.sanjoseca.gov/dataset/pavement-conditions-index",
   },
   {
     question: "SUBSCRIBE earthquakes daily",
     answer: "Subscribed (daily) to Bay Area earthquakes (USGS). Latest 24h: 20 earthquakes (M1.5+). Reply UNSUBSCRIBE anytime.",
+    shortAnswer: "Daily USGS alert",
     sourceLabel: "earthquake.usgs.gov",
     sourceUrl: "https://earthquake.usgs.gov/",
     smsCommand: "SUBSCRIBE earthquakes daily",
@@ -890,7 +896,7 @@ export default function AskBox({
                 one text away.
               </h1>
               <p className="cc-lead">
-                Ask about Bay Area cities or get live 311 &amp; hazard alerts &mdash; cited from official public records.
+                Ask about Bay Area cities, including live 311 &amp; hazard alerts &mdash; cited from official public records.
               </p>
 
               <div className="cc-cta-row">
@@ -933,7 +939,7 @@ export default function AskBox({
                     maxLength={500}
                     aria-label="Ask a question about Bay Area cities"
                   />
-                  <button type="submit" className="cc-btn-brass" disabled={busy || !draft.trim()}>
+                  <button type="submit" className="cc-btn-brass" disabled={busy}>
                     Ask
                   </button>
                 </form>
@@ -1043,47 +1049,45 @@ export default function AskBox({
             </div>
           </main>
 
-          {/* Phone-only compact examples (desktop shows these rolling inside the iPhone) */}
+          {/* Phone-only simple examples list (desktop shows these rolling inside the iPhone) */}
           <section className="cc-mobile-recent" aria-label="Examples">
             <h2 className="cc-mobile-section-title">WHAT YOU CAN TEXT</h2>
-            <div className="cc-mobile-cards">
+            <ul className="cc-mobile-simple-list">
               {EXAMPLE_SHOWCASE.slice(0, 3).map((ex) => {
                 const cmdHref =
                   ex.smsCommand && phoneNumber
                     ? `sms:${phoneNumber}?&body=${encodeURIComponent(ex.smsCommand)}`
                     : null;
                 return (
-                  <article key={ex.question} className="cc-mobile-card">
+                  <li key={ex.question} className="cc-mobile-simple-row">
                     {cmdHref ? (
-                      <a href={cmdHref} className="cc-example-q cc-example-q-link">
+                      <a href={cmdHref} className="cc-mobile-simple-q">
                         {ex.question}
                       </a>
                     ) : (
                       <button
                         type="button"
-                        className="cc-example-q"
+                        className="cc-mobile-simple-q"
                         onClick={() => void ask(ex.question)}
                       >
                         {ex.question}
                       </button>
                     )}
-                    <div className="cc-example-a">{ex.answer}</div>
-                    <div className="cc-live-src" style={{ marginTop: 6 }}>
-                      Source:{" "}
-                      <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
-                        {ex.sourceLabel}
-                      </a>
-                      {cmdHref && (
-                        <>
-                          {" · "}
-                          <a href={cmdHref}>Open in Messages ↗</a>
-                        </>
+                    <div className="cc-mobile-simple-meta">
+                      <span>{ex.shortAnswer}</span>
+                      <span>&middot;</span>
+                      {cmdHref ? (
+                        <a href={cmdHref}>Open in Messages ↗</a>
+                      ) : (
+                        <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
+                          {ex.sourceLabel}
+                        </a>
                       )}
                     </div>
-                  </article>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </section>
 
           <footer className="cc-clean-footer">
