@@ -9,7 +9,11 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Counts real visitors for the Merry Shipmas event (one anonymous id per browser). */}
+        <script defer src="https://app.merryshipmas.com/u.js" data-project="civic-cataloger"></script>
+      </body>
     </html>
   );
 }

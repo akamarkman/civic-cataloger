@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { hashSender, resetConversation } from "@/lib/conversations";
 import { incomingText, isStop, sendText, startTyping, verifySignature } from "@/lib/linq";
 import { GREETING, isStart, replyTo } from "@/lib/reply";
+import { countTexter } from "@/lib/shipmas";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
 
   const conversation = hashSender(incoming.sender, "linq");
   const key = `reply-${incoming.eventId}`;
+  after(() => countTexter(incoming.sender));
   after(async () => {
     if (isStart(incoming.text)) {
       // The greeting needs no lookup: send it at once, and forget the old conversation alongside.
