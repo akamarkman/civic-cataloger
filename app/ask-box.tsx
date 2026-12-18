@@ -87,68 +87,84 @@ interface Badge {
   tokensPerSec: number | null;
 }
 
-interface LiveCardItem {
-  meta: string;
+interface ExampleShowcaseItem {
+  pill: string;
   question: string;
   answer: string;
   sourceLabel: string;
   sourceUrl: string;
 }
 
-const EXAMPLES = [
-  "How many street trees does San Francisco have?",
-  "What was the most common Oakland 311 request in Nov 2026?",
-  "How many street segments in San Jose are rated Poor?",
+const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
+  {
+    pill: "Open potholes in SF",
+    question: "How many open pothole reports does SF have?",
+    answer: "574 open pothole reports in San Francisco (Street Defect: pavement defect, status Open).",
+    sourceLabel: "data.sfgov.org",
+    sourceUrl: "https://data.sfgov.org/d/vw6y-z8j6",
+  },
+  {
+    pill: "SF street trees",
+    question: "How many street trees does San Francisco have?",
+    answer: "144,734 street trees in San Francisco's Street Tree Inventory.",
+    sourceLabel: "data.sfgov.org",
+    sourceUrl: "https://data.sfgov.org/d/tkzw-k3nq",
+  },
+  {
+    pill: "San Jose poor streets",
+    question: "How many street segments in San Jose are rated Poor?",
+    answer: "1,904 street segments rated Poor in San Jose's Pavement Conditions Index.",
+    sourceLabel: "data.sanjoseca.gov",
+    sourceUrl: "https://data.sanjoseca.gov/dataset/pavement-conditions-index",
+  },
+  {
+    pill: "Oakland top 311",
+    question: "What was the most common Oakland 311 request in Nov 2026?",
+    answer: "Illegal dumping, with 1,578 requests in Oakland's 311 Service Requests.",
+    sourceLabel: "data.oaklandca.gov",
+    sourceUrl: "https://data.oaklandca.gov/",
+  },
+];
+
+const HERO_PILLS = EXAMPLE_SHOWCASE.slice(0, 3);
+
+const SPOTLIGHT_TOPICS: Array<{ id: string; label: string }> = [
+  { id: "potholes", label: "Potholes" },
+  { id: "illegal-dumping", label: "Illegal dumping" },
+  { id: "street-cleaning", label: "Street cleaning" },
+  { id: "abandoned-vehicles", label: "Abandoned cars" },
+  { id: "graffiti", label: "Graffiti" },
+  { id: "storm-drains", label: "Storm drains" },
+  { id: "earthquakes", label: "Earthquakes (USGS)" },
+  { id: "weather-alerts", label: "Storm alerts (NWS)" },
+];
+
+const FALLBACK_CITIES: CityOption[] = [
+  { key: "san-francisco", name: "San Francisco", live311: true },
+  { key: "oakland", name: "Oakland", live311: true },
+  { key: "berkeley", name: "Berkeley", live311: true },
+  { key: "san-jose", name: "San Jose", live311: true },
+  { key: "palo-alto", name: "Palo Alto", live311: true },
+];
+
+const FALLBACK_TOPICS: TopicOption[] = [
+  { id: "potholes", label: "Potholes & road damage" },
+  { id: "illegal-dumping", label: "Illegal dumping & trash" },
+  { id: "street-cleaning", label: "Street & sidewalk cleaning" },
+  { id: "abandoned-vehicles", label: "Abandoned vehicles & parking" },
+  { id: "encampments", label: "Encampments" },
+  { id: "graffiti", label: "Graffiti" },
+  { id: "storm-drains", label: "Storm drains, flooding & sewers" },
+  { id: "streetlights-trees", label: "Streetlights out & fallen trees" },
+  { id: "earthquakes", label: "Bay Area earthquakes (USGS)", regional: true },
+  { id: "weather-alerts", label: "Storm, wind & flood alerts (NWS)", regional: true },
+  { id: "city-digest", label: "City 311 & open-data digest" },
 ];
 
 const FOLLOW_UP_PILLS = [
+  { label: "Open potholes in SF", query: "How many open pothole reports does SF have?" },
   { label: "Top Oakland 311 requests", query: "What was the most common Oakland 311 request in Nov 2026?" },
   { label: "San Jose poor-rated streets", query: "How many street segments in San Jose are rated Poor?" },
-  { label: "Berkeley 311 cases", query: "How many 311 cases were opened in Berkeley in Nov 2026?" },
-];
-
-const FALLBACK_LIVE_CARDS: LiveCardItem[] = [
-  {
-    meta: "CITY: OAKLAND // BY TEXT",
-    question: "Most common 311 request, Nov 2026?",
-    answer: "Illegal dumping, 1,578 requests.",
-    sourceLabel: "Oakland 311 Service Requests",
-    sourceUrl: "https://data.oaklandca.gov/",
-  },
-  {
-    meta: "CITY: SAN JOSE // ON THE WEB",
-    question: "Street segments rated Poor?",
-    answer: "1,904 segments.",
-    sourceLabel: "SJ Pavement Conditions Index",
-    sourceUrl: "https://data.sanjoseca.gov/",
-  },
-  {
-    meta: "CITY: SAN FRANCISCO // BY TEXT",
-    question: "Sidewalk cleaning 311 cases, Nov 2026?",
-    answer: "27,552 cases.",
-    sourceLabel: "SF 311 Cases",
-    sourceUrl: "https://data.sfgov.org/",
-  },
-  {
-    meta: "CITY: BERKELEY // ON THE WEB",
-    question: "311 cases opened in Nov 2026?",
-    answer: "1,523 cases.",
-    sourceLabel: "Berkeley 311 Cases",
-    sourceUrl: "https://data.cityofberkeley.info/",
-  },
-];
-
-const CITY_DRAWERS: Array<{ label: string; prompt?: string; href?: string }> = [
-  { label: "SAN FRANCISCO", prompt: "How many street trees does San Francisco have?" },
-  { label: "SAN JOSE", prompt: "How many street segments in San Jose are rated Poor?" },
-  { label: "OAKLAND", prompt: "What was the most common Oakland 311 request in Nov 2026?" },
-  { label: "BERKELEY", prompt: "How many 311 cases were opened in Berkeley in Nov 2026?" },
-  { label: "PALO ALTO", prompt: "How many datasets does Palo Alto have in the catalog?" },
-  { label: "REDWOOD CITY", prompt: "What datasets are available for Redwood City?" },
-  { label: "RICHMOND", prompt: "What datasets are available for Richmond?" },
-  { label: "SAN MATEO", prompt: "What datasets are available for San Mateo County?" },
-  { label: "MARIN CO.", prompt: "What datasets are available for Marin County?" },
-  { label: "+25 MORE JURISDICTIONS", href: "/catalog" },
 ];
 
 /** Splits a reply into its text and the trailing "Source: <url>" line the server adds. */
@@ -198,19 +214,6 @@ function resetConversationId(): string {
   return id;
 }
 
-function inferCityFromText(text: string): string {
-  const t = text.toLowerCase();
-  if (t.includes("san francisco") || t.includes("sf ")) return "SAN FRANCISCO";
-  if (t.includes("san jose")) return "SAN JOSE";
-  if (t.includes("oakland")) return "OAKLAND";
-  if (t.includes("berkeley")) return "BERKELEY";
-  if (t.includes("palo alto")) return "PALO ALTO";
-  if (t.includes("fremont")) return "FREMONT";
-  if (t.includes("richmond")) return "RICHMOND";
-  if (t.includes("redwood")) return "REDWOOD CITY";
-  return "BAY AREA";
-}
-
 function CardBoxLogo({ size = 38 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -240,9 +243,75 @@ function CardBoxLogo({ size = 38 }: { size?: number }) {
   );
 }
 
-function ChatBubbleIcon() {
+function TopicIcon({ id }: { id: string }) {
+  const props = {
+    width: 13,
+    height: 13,
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (id) {
+    case "potholes":
+      return (
+        <svg {...props}>
+          <path d="M5 2L3 14M11 2l2 12M8 3v2M8 7v2M8 11v2" />
+        </svg>
+      );
+    case "illegal-dumping":
+      return (
+        <svg {...props}>
+          <path d="M3 4.5h10M5.5 4.5V3h5v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
+        </svg>
+      );
+    case "street-cleaning":
+      return (
+        <svg {...props}>
+          <path d="M9.5 2.5L4 12.5M3 13.5h5l1-3-3.5-2" />
+        </svg>
+      );
+    case "abandoned-vehicles":
+      return (
+        <svg {...props}>
+          <path d="M2.5 9.5l1.2-3.5h8.6l1.2 3.5M2 9.5h12v3H2v-3z" />
+          <circle cx="4.5" cy="12.5" r="1" />
+          <circle cx="11.5" cy="12.5" r="1" />
+        </svg>
+      );
+    case "graffiti":
+      return (
+        <svg {...props}>
+          <path d="M6 5h4v8.5H6zM7 5V3.2h2V5M11.5 2.5l1.5-.8M12 4.2h1.5" />
+        </svg>
+      );
+    case "storm-drains":
+      return (
+        <svg {...props}>
+          <path d="M3 4h10M4 7.5h8M5 11h6M8 4v7" />
+        </svg>
+      );
+    case "earthquakes":
+      return (
+        <svg {...props}>
+          <path d="M1.5 8h2.8l1.6-4.5 2.4 9 1.8-5.5 1.4 1h3" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...props}>
+          <path d="M8 2.5a4 4 0 0 0-4 4v3l-1.2 1.8h10.4L12 9.5v-3a4 4 0 0 0-4-4zM6.8 13.3a1.4 1.4 0 0 0 2.4 0" />
+        </svg>
+      );
+  }
+}
+
+function ChatBubbleIcon({ size = 16 }: { size?: number }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
       <path d="M10 2.5C5.58 2.5 2 5.56 2 9.33c0 1.94.95 3.69 2.48 4.93L3.7 17.5l3.55-1.58c.87.24 1.8.37 2.75.37 4.42 0 8-3.06 8-6.96S14.42 2.5 10 2.5z" />
     </svg>
   );
@@ -259,13 +328,21 @@ export default function AskBox({
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>([]);
   const [badge, setBadge] = useState<Badge | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [convId, setConvId] = useState<string>("");
-  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
-  const [topicOptions, setTopicOptions] = useState<TopicOption[]>([]);
+  const [cityOptions, setCityOptions] = useState<CityOption[]>(FALLBACK_CITIES);
+  const [topicOptions, setTopicOptions] = useState<TopicOption[]>(FALLBACK_TOPICS);
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
+
+  // Landing-page 311 quick-subscribe state
+  const [spotCity, setSpotCity] = useState("san-francisco");
+  const [spotTopic, setSpotTopic] = useState("potholes");
+  const [spotCadence, setSpotCadence] = useState<"daily" | "weekly">("weekly");
+  const [spotBusy, setSpotBusy] = useState(false);
+  const [spotError, setSpotError] = useState<string | null>(null);
+  const [spotSubId, setSpotSubId] = useState<number | null>(null);
+  const [spotDigest, setSpotDigest] = useState<DigestPreview | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
   const landingInputRef = useRef<HTMLInputElement>(null);
@@ -292,7 +369,6 @@ export default function AskBox({
       const r = await fetch("/api/turns", { cache: "no-store" });
       if (!r.ok) return;
       const b = (await r.json()) as { turns: Turn[] };
-      setTurns(b.turns ?? []);
       const timed = (b.turns ?? []).find((t) => t.model && t.latencyMs);
       if (timed) {
         setBadge((cur) =>
@@ -492,6 +568,52 @@ export default function AskBox({
     }
   }
 
+  async function subscribeFromSpotlight() {
+    if (!spotCity || spotBusy) return;
+    const activeConv = convId || getOrCreateConversationId();
+    if (!convId) setConvId(activeConv);
+    setSpotBusy(true);
+    setSpotError(null);
+    try {
+      const r = await fetch("/api/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation: activeConv,
+          city: spotCity,
+          topic: spotTopic,
+          cadence: spotCadence,
+        }),
+      });
+      const b = await r.json();
+      if (!r.ok) throw new Error(b.error ?? `Error ${r.status}`);
+      if (Array.isArray(b.subscriptions)) setSubscriptions(b.subscriptions);
+      setSpotSubId(b.subscription?.id ?? null);
+      setSpotDigest(b.digest ?? null);
+    } catch (e) {
+      setSpotError((e as Error).message);
+    } finally {
+      setSpotBusy(false);
+    }
+  }
+
+  async function unsubscribeFromSpotlight() {
+    if (!spotSubId) return;
+    const activeConv = convId || getOrCreateConversationId();
+    try {
+      const r = await fetch(
+        `/api/subscriptions?conversation=${encodeURIComponent(activeConv)}&id=${spotSubId}`,
+        { method: "DELETE" },
+      );
+      const b = await r.json();
+      if (r.ok && Array.isArray(b.subscriptions)) setSubscriptions(b.subscriptions);
+      setSpotSubId(null);
+      setSpotDigest(null);
+    } catch {
+      /* ignore */
+    }
+  }
+
   function startNewInquiry() {
     setThread([]);
     setDraft("");
@@ -515,27 +637,6 @@ export default function AskBox({
     }
   }
 
-  const liveCards: LiveCardItem[] = React.useMemo(() => {
-    const mapped: LiveCardItem[] = turns.slice(0, 4).map((t) => {
-      const { body, link } = splitReply(t.reply);
-      const city = inferCityFromText(`${t.question} ${body}`);
-      const channel = t.channel === "linq" ? "BY TEXT" : "ON THE WEB";
-      return {
-        meta: `CITY: ${city} // ${channel}`,
-        question: t.question,
-        answer: body.length > 110 ? `${body.slice(0, 107)}...` : body,
-        sourceLabel: link ? link.replace(/^https?:\/\//, "").slice(0, 34) : "City open data",
-        sourceUrl: link ?? "/catalog",
-      };
-    });
-    const combined = [...mapped];
-    for (const fb of FALLBACK_LIVE_CARDS) {
-      if (combined.length >= 4) break;
-      combined.push(fb);
-    }
-    return combined.slice(0, 4);
-  }, [turns]);
-
   const stampModel = shortModelName(badge?.model);
   const stampSeconds = badge?.latencyMs ? `${(badge.latencyMs / 1000).toFixed(1)}s` : "2.2s";
   const ctaLabel = phoneNumber ? `Text START to ${displayPhone}` : "Text line opening soon";
@@ -547,7 +648,7 @@ export default function AskBox({
       <header className="cc-header">
         <div className="cc-header-inner">
           <button type="button" className="cc-brand" onClick={goHome}>
-            <CardBoxLogo size={38} />
+            <CardBoxLogo size={36} />
             <div>
               <div className="cc-brand-title">CIVIC CATALOGER</div>
               <div className="cc-brand-sub">Bay Area Public Open Data</div>
@@ -555,23 +656,19 @@ export default function AskBox({
           </button>
 
           <nav className="cc-nav" aria-label="Primary">
-            <button type="button" onClick={goHome}>
-              Home
-            </button>
             <button
               type="button"
               onClick={() => {
                 setChatOpen(false);
                 setTimeout(() => {
-                  document.getElementById("jurisdictions")?.scrollIntoView({ behavior: "smooth" });
+                  document.getElementById("alerts-311")?.scrollIntoView({ behavior: "smooth" });
                 }, 40);
               }}
             >
-              34 Cities &amp; Counties
+              311 Alerts
             </button>
-            <a href="/catalog">10,722 Datasets</a>
-            <a href="/catalog">The Catalog</a>
-            <a href="/benchmark">Benchmark</a>
+            <a href="/catalog">Cities</a>
+            <a href="/catalog">Catalog</a>
           </nav>
 
           <div className="cc-header-actions">
@@ -591,22 +688,21 @@ export default function AskBox({
                     <span>Home</span>
                   </button>
                 )}
-                <span className="cc-est-badge cc-desktop-only">EST. 2026</span>
               </>
             ) : (
               <>
-                {smsHref ? (
-                  <a href={smsHref} className="cc-btn-green cc-desktop-only">
-                    <ChatBubbleIcon />
-                    <span>{ctaLabel}</span>
-                  </a>
-                ) : (
-                  <button type="button" className="cc-btn-green cc-desktop-only" onClick={focusSearch}>
-                    <ChatBubbleIcon />
-                    <span>Ask a question</span>
+                <div className="cc-mobile-inline-nav">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document.getElementById("alerts-311")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                  >
+                    311 Alerts
                   </button>
-                )}
-                <span className="cc-est-badge">EST. 2026</span>
+                  <a href="/catalog">Cities</a>
+                  <a href="/catalog">Catalog</a>
+                </div>
                 <button
                   type="button"
                   className="cc-mobile-menu-btn"
@@ -625,10 +721,21 @@ export default function AskBox({
         {menuOpen && (
           <div className="cc-mobile-drawer open">
             <button type="button" onClick={goHome}>Home</button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setChatOpen(false);
+                setTimeout(() => {
+                  document.getElementById("alerts-311")?.scrollIntoView({ behavior: "smooth" });
+                }, 40);
+              }}
+            >
+              311 Alerts
+            </button>
             <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }}>Web Chat</button>
             <a href="/catalog">Browse 10,722 Datasets</a>
             <a href="/benchmark">Benchmark</a>
-            <a href="/api/health">Health</a>
           </div>
         )}
       </header>
@@ -953,44 +1060,36 @@ export default function AskBox({
         <>
           <main className="cc-hero-wrap">
             <div className="cc-hero-left">
-              <p className="cc-eyebrow">SUBJECT: BAY AREA OPEN DATA // ACCESSION NO. 10,722</p>
               <h1 className="cc-h1">
                 Citywide open data,
                 <br />
                 one text away.
               </h1>
               <p className="cc-lead">
-                Text a question to search 10,722 Bay Area government datasets. Instant, cited answers from 34 cities and counties, formatted in plain English.
+                Ask about Bay Area cities or get live 311 &amp; hazard alerts &mdash; cited from official public records.
               </p>
 
               <div className="cc-cta-row">
                 {smsHref ? (
-                  <a href={smsHref} className="cc-btn-green cc-btn-green-lg">
-                    <ChatBubbleIcon />
+                  <a href={smsHref} className="cc-btn-green cc-btn-green-hero">
+                    <ChatBubbleIcon size={19} />
                     <span>{ctaLabel}</span>
                   </a>
                 ) : (
-                  <button type="button" className="cc-btn-green cc-btn-green-lg" onClick={focusSearch}>
-                    <ChatBubbleIcon />
-                    <span>Text line opening soon — ask below</span>
+                  <button type="button" className="cc-btn-green cc-btn-green-hero" onClick={focusSearch}>
+                    <ChatBubbleIcon size={19} />
+                    <span>Text line opening soon &mdash; ask below</span>
                   </button>
                 )}
-
-                <div className="cc-stamp">
-                  Answered by
-                  <br />
-                  <strong>{stampModel} on Nebius</strong>
-                  <br />
-                  in {stampSeconds}
-                </div>
               </div>
 
               <p className="cc-cta-caption">
-                No app. No account. Free public service. We never store your phone number.
+                Free public service &middot; No app or account needed.
               </p>
 
-              <section className="cc-index-box" aria-label="Try it here">
-                <div className="cc-index-box-top">TRY IT HERE // QUICK TEST QUESTION</div>
+              <p className="cc-web-divider">Or try from the web page</p>
+
+              <section className="cc-index-box" aria-label="Ask from the web page">
                 <form
                   className="cc-index-form"
                   onSubmit={(ev) => {
@@ -1003,31 +1102,31 @@ export default function AskBox({
                     className="cc-input"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Type your query here (e.g. 'How many street trees does San Francisco have?')"
+                    placeholder="Ask about San Francisco, Oakland, Palo Alto..."
                     maxLength={500}
-                    aria-label="Type your query here"
+                    aria-label="Ask a question about Bay Area cities"
                   />
                   <button type="submit" className="cc-btn-brass" disabled={busy || !draft.trim()}>
-                    Search Open Data ↵
+                    Ask
                   </button>
                 </form>
                 <div className="cc-example-chips">
-                  {EXAMPLES.map((ex) => (
+                  {HERO_PILLS.map((ex) => (
                     <button
-                      key={ex}
+                      key={ex.pill}
                       type="button"
                       className="cc-chip"
-                      onClick={() => void ask(ex)}
+                      onClick={() => void ask(ex.question)}
                     >
-                      {ex}
+                      {ex.pill}
                     </button>
                   ))}
                 </div>
               </section>
             </div>
 
-            {/* Realistic iPhone Mockup (Desktop only) */}
-            <div className="cc-phone-col" aria-hidden="true">
+            {/* Rolling iPhone Preview (Desktop only) */}
+            <div className="cc-phone-col" aria-label="Example text conversations">
               <div className="cc-iphone">
                 <div className="cc-iphone-screen">
                   <div className="cc-ios-status">
@@ -1063,16 +1162,32 @@ export default function AskBox({
                     </svg>
                   </div>
 
-                  <div className="cc-ios-thread">
-                    <div className="cc-ios-blue">How many street trees does San Francisco have?</div>
-                    <div className="cc-ios-gray">
-                      144,734 street trees in San Francisco&apos;s Street Tree Inventory (updated Dec 2026).
-                      <span className="cc-ios-source">Source: data.sf.gov/d/tkzw-k3nq</span>
-                    </div>
-                    <div className="cc-ios-blue">Which species is most common?</div>
-                    <div className="cc-ios-gray">
-                      London Plane (8,940 trees), followed by New Zealand Christmas Tree (6,975).
-                      <span className="cc-ios-source">Source: data.sf.gov/d/tkzw-k3nq</span>
+                  <div className="cc-ios-viewport">
+                    <div className="cc-ios-track">
+                      {[...EXAMPLE_SHOWCASE, ...EXAMPLE_SHOWCASE].map((ex, idx) => (
+                        <div key={idx} className="cc-ios-pair">
+                          <button
+                            type="button"
+                            className="cc-ios-blue cc-ios-clickable"
+                            onClick={() => void ask(ex.question)}
+                            tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                          >
+                            {ex.question}
+                          </button>
+                          <div className="cc-ios-gray">
+                            {ex.answer}
+                            <a
+                              href={ex.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="cc-ios-source"
+                              tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                            >
+                              Source: {ex.sourceLabel}
+                            </a>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
@@ -1085,112 +1200,187 @@ export default function AskBox({
             </div>
           </main>
 
-          {/* Desktop Wooden Cabinet */}
-          <section className="cc-cabinet" id="jurisdictions" aria-label="Live Inquiry Catalog">
-            <div className="cc-cabinet-tab-wrap">
-              <div className="cc-cabinet-tab">LIVE INQUIRY CATALOG</div>
-            </div>
+          {/* ---------- Live 311 & Bay Area Alerts Spotlight ---------- */}
+          <section className="cc-alerts-wrap" id="alerts-311" aria-label="Live 311 and Bay Area Alerts">
+            <div className="cc-alerts-card">
+              <div className="cc-alerts-badge">LIVE 311 &amp; BAY AREA ALERTS</div>
+              <h2 className="cc-alerts-title">Track your neighborhood, daily or weekly.</h2>
+              <p className="cc-alerts-sub">
+                Follow 8 live 311 categories plus real-time USGS earthquakes &amp; NWS storm alerts across 34 cities.
+              </p>
 
-            <div className="cc-cabinet-inner">
-              <div className="cc-cabinet-top-row">
-                {/* Left pulled-out wooden card drawer */}
-                <div className="cc-side-drawer" aria-hidden="true">
-                  <div className="cc-side-cards" />
-                  <div className="cc-side-drawer-front">
-                    <div className="cc-brass-frame" />
-                    <div className="cc-brass-pull" />
-                  </div>
-                </div>
-
-                {/* 4 Live Index Cards */}
-                {liveCards.map((card, idx) => (
-                  <div key={idx} className="cc-live-slot">
-                    <article className="cc-live-card">
-                      <span className="cc-live-stamp">LIVE</span>
-                      <div>
-                        <div className="cc-live-meta">{card.meta}</div>
-                        <button
-                          type="button"
-                          className="cc-live-q"
-                          onClick={() => void ask(card.question)}
-                        >
-                          Q: {card.question}
-                        </button>
-                        <div className="cc-live-a">A: {card.answer}</div>
-                      </div>
-                      <div className="cc-live-src">
-                        SOURCE:{" "}
-                        <a href={card.sourceUrl} target={card.sourceUrl.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
-                          {card.sourceLabel}
-                        </a>
-                      </div>
-                    </article>
-                  </div>
-                ))}
-
-                {/* Right pulled-out wooden card drawer */}
-                <div className="cc-side-drawer" aria-hidden="true">
-                  <div className="cc-side-cards" />
-                  <div className="cc-side-drawer-front">
-                    <div className="cc-brass-frame" />
-                    <div className="cc-brass-pull" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Single row of 10 brass-plated city drawers */}
-              <div className="cc-drawer-row">
-                {CITY_DRAWERS.map((d) =>
-                  d.href ? (
-                    <a key={d.label} href={d.href} className="cc-city-drawer">
-                      <span className="cc-drawer-plate">{d.label}</span>
-                      <span className="cc-drawer-pull-sm" />
-                    </a>
-                  ) : (
+              <div className="cc-topic-pills" role="list" aria-label="Alert topics">
+                {SPOTLIGHT_TOPICS.map((t) => {
+                  const active = spotTopic === t.id;
+                  return (
                     <button
-                      key={d.label}
+                      key={t.id}
                       type="button"
-                      className="cc-city-drawer"
-                      onClick={() => void ask(d.prompt!)}
+                      className={active ? "cc-topic-pill active" : "cc-topic-pill"}
+                      onClick={() => {
+                        setSpotTopic(t.id);
+                        setSpotDigest(null);
+                      }}
                     >
-                      <span className="cc-drawer-plate">{d.label}</span>
-                      <span className="cc-drawer-pull-sm" />
+                      <TopicIcon id={t.id} />
+                      <span>{t.label}</span>
                     </button>
-                  ),
-                )}
+                  );
+                })}
               </div>
 
-              <footer className="cc-cabinet-footer">
-                Serving 34 Bay Area Cities &amp; Counties &middot; 10,722 Cataloged Datasets &middot; A Public Utility &middot;{" "}
-                <a href="/catalog">The Catalog</a> &middot; <a href="/benchmark">Benchmark</a> &middot;{" "}
-                <a href="/api/health">Health</a>
-              </footer>
+              <div className="cc-alerts-bar">
+                <select
+                  className="cc-alerts-select"
+                  aria-label="Pick a city"
+                  value={spotCity}
+                  onChange={(e) => {
+                    setSpotCity(e.target.value);
+                    setSpotDigest(null);
+                  }}
+                >
+                  <optgroup label="Live 311 alerts">
+                    {cityOptions
+                      .filter((c) => c.live311)
+                      .map((c) => (
+                        <option key={c.key} value={c.key}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                  {cityOptions.some((c) => !c.live311) && (
+                    <optgroup label="All Bay Area cities (open-data digest)">
+                      {cityOptions
+                        .filter((c) => !c.live311)
+                        .map((c) => (
+                          <option key={c.key} value={c.key}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
+                </select>
+
+                <select
+                  className="cc-alerts-select cc-alerts-select-topic"
+                  aria-label="Pick an alert topic"
+                  value={spotTopic}
+                  onChange={(e) => {
+                    setSpotTopic(e.target.value);
+                    setSpotDigest(null);
+                  }}
+                >
+                  <optgroup label="311 & city topics">
+                    {topicOptions
+                      .filter((to) => !to.regional)
+                      .map((to) => (
+                        <option key={to.id} value={to.id}>
+                          {to.label}
+                        </option>
+                      ))}
+                  </optgroup>
+                  <optgroup label="Bay Area hazard alerts (live)">
+                    {topicOptions
+                      .filter((to) => to.regional)
+                      .map((to) => (
+                        <option key={to.id} value={to.id}>
+                          {to.label}
+                        </option>
+                      ))}
+                  </optgroup>
+                </select>
+
+                <select
+                  className="cc-alerts-select cc-alerts-select-cadence"
+                  aria-label="Alert cadence"
+                  value={spotCadence}
+                  onChange={(e) => {
+                    setSpotCadence(e.target.value as "daily" | "weekly");
+                    setSpotDigest(null);
+                  }}
+                >
+                  <option value="weekly">Weekly</option>
+                  <option value="daily">Daily</option>
+                </select>
+
+                <button
+                  type="button"
+                  className="cc-btn-green cc-alerts-submit"
+                  disabled={spotBusy}
+                  onClick={() => void subscribeFromSpotlight()}
+                >
+                  {spotBusy ? "Loading digest..." : "Subscribe & preview"}
+                </button>
+              </div>
+
+              {spotError && <div className="cc-msg-error" style={{ marginTop: 10 }}>{spotError}</div>}
+
+              {spotDigest && (
+                <div className="cc-spot-digest">
+                  <div className="cc-sub-head">
+                    <span className="cc-sub-badge">
+                      SUBSCRIBED &middot; {spotDigest.cadence.toUpperCase()}
+                    </span>
+                    {spotSubId && (
+                      <button
+                        type="button"
+                        className="cc-sub-dismiss"
+                        onClick={() => void unsubscribeFromSpotlight()}
+                      >
+                        Unsubscribe
+                      </button>
+                    )}
+                  </div>
+                  <div className="cc-sub-digest-headline">{spotDigest.headline}</div>
+                  <div className="cc-sub-digest-period">{spotDigest.periodLabel}</div>
+                  {spotDigest.breakdown.length > 0 && (
+                    <ul className="cc-sub-breakdown">
+                      {spotDigest.breakdown.map((b, bi) => (
+                        <li key={bi}>
+                          <span>{b.label}</span>
+                          {spotDigest.live311 && <strong>{b.count.toLocaleString()}</strong>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {spotDigest.note && <div className="cc-sub-note">{spotDigest.note}</div>}
+                  <div className="cc-msg-source">
+                    Source:{" "}
+                    <a
+                      href={spotDigest.sourceUrl}
+                      target={spotDigest.sourceUrl.startsWith("http") ? "_blank" : undefined}
+                      rel="noreferrer"
+                    >
+                      {spotDigest.sourceTitle} ↗
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              <p className="cc-alerts-foot">
+                Live 311 feeds for SF, Oakland, Berkeley, San Jose &amp; Palo Alto &middot; Open-data digests for all 34 Bay Area cities.
+              </p>
             </div>
           </section>
 
-          {/* Phone-only clean Recent Live Inquiries (NO wooden cabinet) */}
-          <section className="cc-mobile-recent" aria-label="Recent Live Inquiries">
-            <h2 className="cc-mobile-section-title">RECENT LIVE INQUIRIES</h2>
+          {/* Phone-only curated Example Answers (desktop shows these rolling in the iPhone) */}
+          <section className="cc-mobile-recent" aria-label="Example Answers">
+            <h2 className="cc-mobile-section-title">EXAMPLE ANSWERS</h2>
             <div className="cc-mobile-cards">
-              {liveCards.slice(0, 3).map((card, idx) => (
-                <article key={idx} className="cc-mobile-card">
-                  <span className="cc-live-stamp">LIVE</span>
-                  <div className="cc-live-meta">{card.meta}</div>
+              {EXAMPLE_SHOWCASE.slice(0, 3).map((ex) => (
+                <article key={ex.question} className="cc-mobile-card">
                   <button
                     type="button"
-                    className="cc-live-q"
-                    style={{ marginTop: 4 }}
-                    onClick={() => void ask(card.question)}
+                    className="cc-example-q"
+                    onClick={() => void ask(ex.question)}
                   >
-                    Q: {card.question}
+                    {ex.question}
                   </button>
-                  <div className="cc-live-a" style={{ marginTop: 3 }}>
-                    A: {card.answer}
-                  </div>
+                  <div className="cc-example-a">{ex.answer}</div>
                   <div className="cc-live-src" style={{ marginTop: 6 }}>
                     Source:{" "}
-                    <a href={card.sourceUrl} target={card.sourceUrl.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
-                      {card.sourceLabel}
+                    <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
+                      {ex.sourceLabel}
                     </a>
                   </div>
                 </article>
@@ -1198,9 +1388,9 @@ export default function AskBox({
             </div>
           </section>
 
-          <footer className="cc-mobile-footer">
-            34 Bay Area Cities &amp; Counties &middot; 10,722 Datasets &middot;{" "}
-            <a href="/catalog">Browse the catalog</a>
+          <footer className="cc-clean-footer">
+            Covers 34 Bay Area cities &amp; counties &middot; 10,722 official datasets &middot;{" "}
+            <a href="/catalog">Browse catalog</a> &middot; <a href="/benchmark">Benchmark</a>
           </footer>
         </>
       )}
