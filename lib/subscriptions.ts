@@ -621,7 +621,7 @@ export function parseTextSubscriptionCommand(raw: string): ParsedTextSubscriptio
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  if (/^unsubscribe\b/i.test(trimmed)) {
+  if (/^(unsubscribe|alerts?\s+off|stop\s+alerts?|pause(\s+alerts?)?|mute(\s+alerts?)?|off)\b/i.test(trimmed)) {
     return { action: "unsubscribe" };
   }
   if (/^(my\s+)?(alerts|subscriptions)\s*[.?!]?$/i.test(trimmed)) {
@@ -645,6 +645,10 @@ export function parseTextSubscriptionCommand(raw: string): ParsedTextSubscriptio
     }
   }
   if (!topic) {
+    if (/\b(quakes?|earthquakes?|seismic)\b/i.test(rest)) topic = "earthquakes";
+    else if (/\b(hazards?|weather|storms?|wind|flood\s+alert)\b/i.test(rest)) topic = "weather-alerts";
+  }
+  if (!topic) {
     const detected = detectSubscriptionSuggestion(rest, null);
     if (detected) topic = detected.topic;
   }
@@ -654,8 +658,6 @@ export function parseTextSubscriptionCommand(raw: string): ParsedTextSubscriptio
     else if (/\b(cars?|vehicles?|parking)\b/i.test(rest)) topic = "abandoned-vehicles";
     else if (/\b(drains?|flood|sewer)\b/i.test(rest)) topic = "storm-drains";
     else if (/\b(lights?|trees?)\b/i.test(rest)) topic = "streetlights-trees";
-    else if (/\b(weather|storms?|wind)\b/i.test(rest)) topic = "weather-alerts";
-    else if (/\b(quakes?|earthquakes?)\b/i.test(rest)) topic = "earthquakes";
   }
 
   let city: string | null = null;
@@ -700,11 +702,11 @@ export function formatDigestForText(digest: DigestPreview, prefix?: string): str
   if (digest.sourceUrl.startsWith("http")) {
     lines.push(`Source: ${digest.sourceUrl}`);
   }
-  lines.push("Reply UNSUBSCRIBE to stop alerts.");
+  lines.push("Reply ALERTS OFF to turn off alerts.");
   return lines.join("\n");
 }
 
-/** Handles SUBSCRIBE / ALERTS / UNSUBSCRIBE commands on the Linq text line (0 AI tokens). */
+/** Handles SUBSCRIBE / ALERTS / ALERTS OFF commands on the Linq text line (0 AI tokens). */
 export async function handleLinqSubscriptionCommand(
   subscriber: string,
   chatId: string,
@@ -719,14 +721,14 @@ export async function handleLinqSubscriptionCommand(
       '- "SUBSCRIBE SF potholes weekly"',
       '- "SUBSCRIBE Oakland dumping daily"',
       '- "SUBSCRIBE earthquakes daily"',
-      "Reply ALERTS to view yours or UNSUBSCRIBE to stop.",
+      "Reply ALERTS to view yours or ALERTS OFF to turn them off.",
     ].join("\n");
   }
 
   if (cmd.action === "unsubscribe") {
     const count = await cancelAllSubscriptions(subscriber);
     return count > 0
-      ? `Unsubscribed from ${count} alert${count === 1 ? "" : "s"}. Text SUBSCRIBE anytime to restart.`
+      ? `Turned off ${count} alert${count === 1 ? "" : "s"}. You can still ask questions anytime, or text SUBSCRIBE to restart.`
       : "You don't have any active alerts right now.";
   }
 
@@ -736,7 +738,7 @@ export async function handleLinqSubscriptionCommand(
       return 'No active alerts yet. Try texting "SUBSCRIBE SF potholes weekly" or "SUBSCRIBE earthquakes daily".';
     }
     const items = active.map((s) => `- ${s.cityName}: ${s.topicLabel} (${s.cadence})`);
-    return ["Your active alerts:", ...items, "Reply UNSUBSCRIBE to turn all alerts off."].join("\n");
+    return ["Your active alerts:", ...items, "Reply ALERTS OFF to turn all alerts off."].join("\n");
   }
 
   const saved = await upsertSubscription(subscriber, "linq", cmd.city, cmd.topic, cmd.cadence, chatId);

@@ -37,11 +37,19 @@ describe("parseTextSubscriptionCommand", () => {
       topic: "street-cleaning",
       cadence: "weekly",
     });
+    expect(parseTextSubscriptionCommand("Subscribe hazard alerts")).toEqual({
+      action: "subscribe",
+      city: "bay-area",
+      topic: "weather-alerts",
+      cadence: "weekly",
+    });
   });
 
   it("handles list, unsubscribe, help, and ignores normal questions", () => {
     expect(parseTextSubscriptionCommand("ALERTS")).toEqual({ action: "list" });
     expect(parseTextSubscriptionCommand("my subscriptions")).toEqual({ action: "list" });
+    expect(parseTextSubscriptionCommand("ALERTS OFF")).toEqual({ action: "unsubscribe" });
+    expect(parseTextSubscriptionCommand("PAUSE ALERTS")).toEqual({ action: "unsubscribe" });
     expect(parseTextSubscriptionCommand("UNSUBSCRIBE")).toEqual({ action: "unsubscribe" });
     expect(parseTextSubscriptionCommand("SUBSCRIBE")).toEqual({ action: "help" });
     expect(parseTextSubscriptionCommand("How many open potholes does SF have?")).toBeNull();
@@ -69,7 +77,7 @@ describe("parseTextSubscriptionCommand", () => {
     );
     expect(msg).toContain("42 new pothole reports");
     expect(msg).toContain("Source: https://data.sfgov.org/d/vw6y-z8j6");
-    expect(msg).toContain("UNSUBSCRIBE");
+    expect(msg).toContain("ALERTS OFF");
   });
 });
 

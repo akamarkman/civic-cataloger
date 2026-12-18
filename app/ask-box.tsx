@@ -108,7 +108,7 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
   },
   {
     question: "SUBSCRIBE SF potholes weekly",
-    answer: "Subscribed (weekly) to San Francisco — Potholes & road damage. Latest 7 days: 197 cases. Reply UNSUBSCRIBE anytime.",
+    answer: "Subscribed (weekly) to San Francisco — Potholes & road damage. Latest 7 days: 197 cases. Reply ALERTS OFF anytime.",
     shortAnswer: "Weekly 311 alert (197 / 7d)",
     sourceLabel: "data.sfgov.org",
     sourceUrl: "https://data.sfgov.org/d/vw6y-z8j6",
@@ -132,7 +132,7 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
   },
   {
     question: "SUBSCRIBE earthquakes daily",
-    answer: "Subscribed (daily) to Bay Area earthquakes (USGS). Latest 24h: 20 earthquakes (M1.5+). Reply UNSUBSCRIBE anytime.",
+    answer: "Subscribed (daily) to Bay Area earthquakes (USGS). Latest 24h: 20 earthquakes (M1.5+). Reply ALERTS OFF anytime.",
     shortAnswer: "Daily USGS alert",
     sourceLabel: "earthquake.usgs.gov",
     sourceUrl: "https://earthquake.usgs.gov/",
