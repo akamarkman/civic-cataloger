@@ -88,11 +88,12 @@ interface Badge {
 }
 
 interface ExampleShowcaseItem {
-  pill: string;
+  pill?: string;
   question: string;
   answer: string;
   sourceLabel: string;
   sourceUrl: string;
+  smsCommand?: string;
 }
 
 const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
@@ -102,6 +103,13 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
     answer: "574 open pothole reports in San Francisco (Street Defect: pavement defect, status Open).",
     sourceLabel: "data.sfgov.org",
     sourceUrl: "https://data.sfgov.org/d/vw6y-z8j6",
+  },
+  {
+    question: "SUBSCRIBE SF potholes weekly",
+    answer: "Subscribed (weekly) to San Francisco — Potholes & road damage. Latest 7 days: 197 cases. Reply UNSUBSCRIBE anytime.",
+    sourceLabel: "data.sfgov.org",
+    sourceUrl: "https://data.sfgov.org/d/vw6y-z8j6",
+    smsCommand: "SUBSCRIBE SF potholes weekly",
   },
   {
     pill: "SF street trees",
@@ -118,79 +126,15 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
     sourceUrl: "https://data.sanjoseca.gov/dataset/pavement-conditions-index",
   },
   {
-    pill: "Oakland top 311",
-    question: "What was the most common Oakland 311 request in Nov 2026?",
-    answer: "Illegal dumping, with 1,578 requests in Oakland's 311 Service Requests.",
-    sourceLabel: "data.oaklandca.gov",
-    sourceUrl: "https://data.oaklandca.gov/",
+    question: "SUBSCRIBE earthquakes daily",
+    answer: "Subscribed (daily) to Bay Area earthquakes (USGS). Latest 24h: 20 earthquakes (M1.5+). Reply UNSUBSCRIBE anytime.",
+    sourceLabel: "earthquake.usgs.gov",
+    sourceUrl: "https://earthquake.usgs.gov/",
+    smsCommand: "SUBSCRIBE earthquakes daily",
   },
 ];
 
-const HERO_PILLS = EXAMPLE_SHOWCASE.slice(0, 3);
-
-const SPOTLIGHT_TOPICS: Array<{ id: string; label: string; cmd: string }> = [
-  { id: "potholes", label: "Potholes", cmd: "potholes" },
-  { id: "illegal-dumping", label: "Illegal dumping", cmd: "dumping" },
-  { id: "street-cleaning", label: "Street cleaning", cmd: "street cleaning" },
-  { id: "abandoned-vehicles", label: "Abandoned cars", cmd: "abandoned cars" },
-  { id: "graffiti", label: "Graffiti", cmd: "graffiti" },
-  { id: "storm-drains", label: "Storm drains", cmd: "storm drains" },
-  { id: "earthquakes", label: "Earthquakes (USGS)", cmd: "earthquakes" },
-  { id: "weather-alerts", label: "Storm alerts (NWS)", cmd: "weather alerts" },
-];
-
-const TOPIC_CMD_MAP: Record<string, string> = {
-  potholes: "potholes",
-  "illegal-dumping": "dumping",
-  "street-cleaning": "street cleaning",
-  "abandoned-vehicles": "abandoned cars",
-  encampments: "encampments",
-  graffiti: "graffiti",
-  "storm-drains": "storm drains",
-  "streetlights-trees": "streetlights",
-  earthquakes: "earthquakes",
-  "weather-alerts": "weather alerts",
-  "city-digest": "311",
-};
-
-function makeSubscribeCommand(
-  cityKey: string,
-  topicId: string,
-  cadence: "daily" | "weekly",
-  cities: CityOption[],
-): string {
-  const topicWord = TOPIC_CMD_MAP[topicId] ?? topicId;
-  if (topicId === "earthquakes" || topicId === "weather-alerts") {
-    return `SUBSCRIBE ${topicWord} ${cadence}`;
-  }
-  const cityName =
-    cityKey === "san-francisco"
-      ? "SF"
-      : cities.find((c) => c.key === cityKey)?.name ?? cityKey.replace(/-/g, " ");
-  return `SUBSCRIBE ${cityName} ${topicWord} ${cadence}`;
-}
-
-const FALLBACK_CITIES: CityOption[] = [
-  { key: "san-francisco", name: "San Francisco", live311: true },
-  { key: "oakland", name: "Oakland", live311: true },
-  { key: "berkeley", name: "Berkeley", live311: true },
-  { key: "san-jose", name: "San Jose", live311: true },
-  { key: "palo-alto", name: "Palo Alto", live311: true },
-];
-
-const FALLBACK_TOPICS: TopicOption[] = [
-  { id: "potholes", label: "Potholes & road damage" },
-  { id: "illegal-dumping", label: "Illegal dumping & trash" },
-  { id: "street-cleaning", label: "Street & sidewalk cleaning" },
-  { id: "abandoned-vehicles", label: "Abandoned vehicles & parking" },
-  { id: "encampments", label: "Encampments" },
-  { id: "graffiti", label: "Graffiti" },
-  { id: "storm-drains", label: "Storm drains, flooding & sewers" },
-  { id: "streetlights-trees", label: "Streetlights out & fallen trees" },
-  { id: "earthquakes", label: "Bay Area earthquakes (USGS)", regional: true },
-  { id: "weather-alerts", label: "Storm, wind & flood alerts (NWS)", regional: true },
-  { id: "city-digest", label: "City 311 & open-data digest" },
-];
+const HERO_PILLS = EXAMPLE_SHOWCASE.filter((ex) => Boolean(ex.pill));
 
 const FOLLOW_UP_PILLS = [
   { label: "Open potholes in SF", query: "How many open pothole reports does SF have?" },
@@ -274,72 +218,6 @@ function CardBoxLogo({ size = 38 }: { size?: number }) {
   );
 }
 
-function TopicIcon({ id }: { id: string }) {
-  const props = {
-    width: 13,
-    height: 13,
-    viewBox: "0 0 16 16",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.5,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true,
-  };
-  switch (id) {
-    case "potholes":
-      return (
-        <svg {...props}>
-          <path d="M5 2L3 14M11 2l2 12M8 3v2M8 7v2M8 11v2" />
-        </svg>
-      );
-    case "illegal-dumping":
-      return (
-        <svg {...props}>
-          <path d="M3 4.5h10M5.5 4.5V3h5v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
-        </svg>
-      );
-    case "street-cleaning":
-      return (
-        <svg {...props}>
-          <path d="M9.5 2.5L4 12.5M3 13.5h5l1-3-3.5-2" />
-        </svg>
-      );
-    case "abandoned-vehicles":
-      return (
-        <svg {...props}>
-          <path d="M2.5 9.5l1.2-3.5h8.6l1.2 3.5M2 9.5h12v3H2v-3z" />
-          <circle cx="4.5" cy="12.5" r="1" />
-          <circle cx="11.5" cy="12.5" r="1" />
-        </svg>
-      );
-    case "graffiti":
-      return (
-        <svg {...props}>
-          <path d="M6 5h4v8.5H6zM7 5V3.2h2V5M11.5 2.5l1.5-.8M12 4.2h1.5" />
-        </svg>
-      );
-    case "storm-drains":
-      return (
-        <svg {...props}>
-          <path d="M3 4h10M4 7.5h8M5 11h6M8 4v7" />
-        </svg>
-      );
-    case "earthquakes":
-      return (
-        <svg {...props}>
-          <path d="M1.5 8h2.8l1.6-4.5 2.4 9 1.8-5.5 1.4 1h3" />
-        </svg>
-      );
-    default:
-      return (
-        <svg {...props}>
-          <path d="M8 2.5a4 4 0 0 0-4 4v3l-1.2 1.8h10.4L12 9.5v-3a4 4 0 0 0-4-4zM6.8 13.3a1.4 1.4 0 0 0 2.4 0" />
-        </svg>
-      );
-  }
-}
-
 function ChatBubbleIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -362,17 +240,9 @@ export default function AskBox({
   const [badge, setBadge] = useState<Badge | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [convId, setConvId] = useState<string>("");
-  const [cityOptions, setCityOptions] = useState<CityOption[]>(FALLBACK_CITIES);
-  const [topicOptions, setTopicOptions] = useState<TopicOption[]>(FALLBACK_TOPICS);
+  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const [topicOptions, setTopicOptions] = useState<TopicOption[]>([]);
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
-
-  // Landing-page 311 live preview + iMessage handoff state
-  const [spotCity, setSpotCity] = useState("san-francisco");
-  const [spotTopic, setSpotTopic] = useState("potholes");
-  const [spotCadence, setSpotCadence] = useState<"daily" | "weekly">("weekly");
-  const [spotBusy, setSpotBusy] = useState(false);
-  const [spotError, setSpotError] = useState<string | null>(null);
-  const [spotDigest, setSpotDigest] = useState<DigestPreview | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
   const landingInputRef = useRef<HTMLInputElement>(null);
@@ -598,31 +468,6 @@ export default function AskBox({
     }
   }
 
-  async function previewFromSpotlight() {
-    if (!spotCity || spotBusy) return;
-    setSpotBusy(true);
-    setSpotError(null);
-    try {
-      const r = await fetch("/api/subscriptions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          previewOnly: true,
-          city: spotCity,
-          topic: spotTopic,
-          cadence: spotCadence,
-        }),
-      });
-      const b = await r.json();
-      if (!r.ok) throw new Error(b.error ?? `Error ${r.status}`);
-      setSpotDigest(b.digest ?? null);
-    } catch (e) {
-      setSpotError((e as Error).message);
-    } finally {
-      setSpotBusy(false);
-    }
-  }
-
   function startNewInquiry() {
     setThread([]);
     setDraft("");
@@ -650,10 +495,6 @@ export default function AskBox({
   const stampSeconds = badge?.latencyMs ? `${(badge.latencyMs / 1000).toFixed(1)}s` : "2.2s";
   const ctaLabel = phoneNumber ? `Text START to ${displayPhone}` : "Text line opening soon";
   const smsHref = phoneNumber ? `sms:${phoneNumber}?&body=START` : undefined;
-  const spotCommand = makeSubscribeCommand(spotCity, spotTopic, spotCadence, cityOptions);
-  const spotSmsHref = phoneNumber
-    ? `sms:${phoneNumber}?&body=${encodeURIComponent(spotCommand)}`
-    : undefined;
 
   return (
     <div className="cc-shell">
@@ -669,19 +510,9 @@ export default function AskBox({
           </button>
 
           <nav className="cc-nav" aria-label="Primary">
-            <button
-              type="button"
-              onClick={() => {
-                setChatOpen(false);
-                setTimeout(() => {
-                  document.getElementById("alerts-311")?.scrollIntoView({ behavior: "smooth" });
-                }, 40);
-              }}
-            >
-              311 Alerts
-            </button>
             <a href="/catalog">Cities</a>
             <a href="/catalog">Catalog</a>
+            <a href="/benchmark">Benchmark</a>
           </nav>
 
           <div className="cc-header-actions">
@@ -705,14 +536,6 @@ export default function AskBox({
             ) : (
               <>
                 <div className="cc-mobile-inline-nav">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      document.getElementById("alerts-311")?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    311 Alerts
-                  </button>
                   <a href="/catalog">Cities</a>
                   <a href="/catalog">Catalog</a>
                 </div>
@@ -734,18 +557,6 @@ export default function AskBox({
         {menuOpen && (
           <div className="cc-mobile-drawer open">
             <button type="button" onClick={goHome}>Home</button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                setChatOpen(false);
-                setTimeout(() => {
-                  document.getElementById("alerts-311")?.scrollIntoView({ behavior: "smooth" });
-                }, 40);
-              }}
-            >
-              311 Alerts
-            </button>
             <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }}>Web Chat</button>
             <a href="/catalog">Browse 10,722 Datasets</a>
             <a href="/benchmark">Benchmark</a>
@@ -1101,6 +912,9 @@ export default function AskBox({
               </p>
 
               <p className="cc-web-divider">Or try from the web page</p>
+              <p className="cc-web-subtext">
+                Ask any city or 311 question live here. Daily &amp; weekly 311 alert subscriptions are by text from Messages only.
+              </p>
 
               <section className="cc-index-box" aria-label="Ask from the web page">
                 <form
@@ -1177,30 +991,46 @@ export default function AskBox({
 
                   <div className="cc-ios-viewport">
                     <div className="cc-ios-track">
-                      {[...EXAMPLE_SHOWCASE, ...EXAMPLE_SHOWCASE].map((ex, idx) => (
-                        <div key={idx} className="cc-ios-pair">
-                          <button
-                            type="button"
-                            className="cc-ios-blue cc-ios-clickable"
-                            onClick={() => void ask(ex.question)}
-                            tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
-                          >
-                            {ex.question}
-                          </button>
-                          <div className="cc-ios-gray">
-                            {ex.answer}
-                            <a
-                              href={ex.sourceUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="cc-ios-source"
-                              tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
-                            >
-                              Source: {ex.sourceLabel}
-                            </a>
+                      {[...EXAMPLE_SHOWCASE, ...EXAMPLE_SHOWCASE].map((ex, idx) => {
+                        const cmdHref =
+                          ex.smsCommand && phoneNumber
+                            ? `sms:${phoneNumber}?&body=${encodeURIComponent(ex.smsCommand)}`
+                            : null;
+                        return (
+                          <div key={idx} className="cc-ios-pair">
+                            {cmdHref ? (
+                              <a
+                                href={cmdHref}
+                                className="cc-ios-blue cc-ios-clickable"
+                                tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                              >
+                                {ex.question}
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                className="cc-ios-blue cc-ios-clickable"
+                                onClick={() => void ask(ex.question)}
+                                tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                              >
+                                {ex.question}
+                              </button>
+                            )}
+                            <div className="cc-ios-gray">
+                              {ex.answer}
+                              <a
+                                href={ex.sourceUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="cc-ios-source"
+                                tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                              >
+                                Source: {ex.sourceLabel}
+                              </a>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -1213,209 +1043,46 @@ export default function AskBox({
             </div>
           </main>
 
-          {/* ---------- Live 311 & Bay Area Alerts Spotlight ---------- */}
-          <section className="cc-alerts-wrap" id="alerts-311" aria-label="Live 311 and Bay Area Alerts">
-            <div className="cc-alerts-card">
-              <div className="cc-alerts-badge">LIVE 311 &amp; BAY AREA ALERTS</div>
-              <h2 className="cc-alerts-title">Track your neighborhood, daily or weekly.</h2>
-              <p className="cc-alerts-sub">
-                Follow 8 live 311 categories plus real-time USGS earthquakes &amp; NWS storm alerts across 34 cities.
-              </p>
-
-              <div className="cc-topic-pills" role="list" aria-label="Alert topics">
-                {SPOTLIGHT_TOPICS.map((t) => {
-                  const active = spotTopic === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={active ? "cc-topic-pill active" : "cc-topic-pill"}
-                      onClick={() => {
-                        setSpotTopic(t.id);
-                        setSpotDigest(null);
-                      }}
-                    >
-                      <TopicIcon id={t.id} />
-                      <span>{t.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="cc-alerts-bar">
-                <select
-                  className="cc-alerts-select"
-                  aria-label="Pick a city"
-                  value={spotCity}
-                  onChange={(e) => {
-                    setSpotCity(e.target.value);
-                    setSpotDigest(null);
-                  }}
-                >
-                  <optgroup label="Live 311 alerts">
-                    {cityOptions
-                      .filter((c) => c.live311)
-                      .map((c) => (
-                        <option key={c.key} value={c.key}>
-                          {c.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                  {cityOptions.some((c) => !c.live311) && (
-                    <optgroup label="All Bay Area cities (open-data digest)">
-                      {cityOptions
-                        .filter((c) => !c.live311)
-                        .map((c) => (
-                          <option key={c.key} value={c.key}>
-                            {c.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  )}
-                </select>
-
-                <select
-                  className="cc-alerts-select cc-alerts-select-topic"
-                  aria-label="Pick an alert topic"
-                  value={spotTopic}
-                  onChange={(e) => {
-                    setSpotTopic(e.target.value);
-                    setSpotDigest(null);
-                  }}
-                >
-                  <optgroup label="311 & city topics">
-                    {topicOptions
-                      .filter((to) => !to.regional)
-                      .map((to) => (
-                        <option key={to.id} value={to.id}>
-                          {to.label}
-                        </option>
-                      ))}
-                  </optgroup>
-                  <optgroup label="Bay Area hazard alerts (live)">
-                    {topicOptions
-                      .filter((to) => to.regional)
-                      .map((to) => (
-                        <option key={to.id} value={to.id}>
-                          {to.label}
-                        </option>
-                      ))}
-                  </optgroup>
-                </select>
-
-                <select
-                  className="cc-alerts-select cc-alerts-select-cadence"
-                  aria-label="Alert cadence"
-                  value={spotCadence}
-                  onChange={(e) => {
-                    setSpotCadence(e.target.value as "daily" | "weekly");
-                    setSpotDigest(null);
-                  }}
-                >
-                  <option value="weekly">Weekly</option>
-                  <option value="daily">Daily</option>
-                </select>
-
-                <button
-                  type="button"
-                  className="cc-btn-outline cc-alerts-preview-btn"
-                  disabled={spotBusy}
-                  onClick={() => void previewFromSpotlight()}
-                >
-                  {spotBusy ? "Loading preview..." : "Preview live digest"}
-                </button>
-
-                {spotSmsHref ? (
-                  <a href={spotSmsHref} className="cc-btn-green cc-alerts-submit">
-                    <ChatBubbleIcon size={15} />
-                    <span>Subscribe by text</span>
-                  </a>
-                ) : null}
-              </div>
-
-              {phoneNumber && (
-                <p className="cc-alerts-sms-hint">
-                  Or text <code>{spotCommand}</code> to <strong>{displayPhone}</strong> for automatic{" "}
-                  {spotCadence} updates &middot; Reply <code>UNSUBSCRIBE</code> anytime.
-                </p>
-              )}
-
-              {spotError && <div className="cc-msg-error" style={{ marginTop: 10 }}>{spotError}</div>}
-
-              {spotDigest && (
-                <div className="cc-spot-digest">
-                  <div className="cc-sub-head">
-                    <span className="cc-sub-badge">
-                      LIVE PREVIEW &middot; {spotDigest.cadence.toUpperCase()}
-                    </span>
-                    <button
-                      type="button"
-                      className="cc-sub-dismiss"
-                      onClick={() => setSpotDigest(null)}
-                    >
-                      Close preview
-                    </button>
-                  </div>
-                  <div className="cc-sub-digest-headline">{spotDigest.headline}</div>
-                  <div className="cc-sub-digest-period">{spotDigest.periodLabel}</div>
-                  {spotDigest.breakdown.length > 0 && (
-                    <ul className="cc-sub-breakdown">
-                      {spotDigest.breakdown.map((b, bi) => (
-                        <li key={bi}>
-                          <span>{b.label}</span>
-                          {spotDigest.live311 && <strong>{b.count.toLocaleString()}</strong>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {spotDigest.note && <div className="cc-sub-note">{spotDigest.note}</div>}
-                  <div className="cc-msg-source">
-                    Source:{" "}
-                    <a
-                      href={spotDigest.sourceUrl}
-                      target={spotDigest.sourceUrl.startsWith("http") ? "_blank" : undefined}
-                      rel="noreferrer"
-                    >
-                      {spotDigest.sourceTitle} ↗
-                    </a>
-                    {spotSmsHref && (
-                      <>
-                        {" · "}
-                        <a href={spotSmsHref}>Get this {spotDigest.cadence} by text ↗</a>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <p className="cc-alerts-foot">
-                Live 311 feeds for SF, Oakland, Berkeley, San Jose &amp; Palo Alto &middot; Open-data digests for all 34 Bay Area cities.
-              </p>
-            </div>
-          </section>
-
-          {/* Phone-only curated Example Answers (desktop shows these rolling in the iPhone) */}
-          <section className="cc-mobile-recent" aria-label="Example Answers">
-            <h2 className="cc-mobile-section-title">EXAMPLE ANSWERS</h2>
+          {/* Phone-only compact examples (desktop shows these rolling inside the iPhone) */}
+          <section className="cc-mobile-recent" aria-label="Examples">
+            <h2 className="cc-mobile-section-title">WHAT YOU CAN TEXT</h2>
             <div className="cc-mobile-cards">
-              {EXAMPLE_SHOWCASE.slice(0, 3).map((ex) => (
-                <article key={ex.question} className="cc-mobile-card">
-                  <button
-                    type="button"
-                    className="cc-example-q"
-                    onClick={() => void ask(ex.question)}
-                  >
-                    {ex.question}
-                  </button>
-                  <div className="cc-example-a">{ex.answer}</div>
-                  <div className="cc-live-src" style={{ marginTop: 6 }}>
-                    Source:{" "}
-                    <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
-                      {ex.sourceLabel}
-                    </a>
-                  </div>
-                </article>
-              ))}
+              {EXAMPLE_SHOWCASE.slice(0, 3).map((ex) => {
+                const cmdHref =
+                  ex.smsCommand && phoneNumber
+                    ? `sms:${phoneNumber}?&body=${encodeURIComponent(ex.smsCommand)}`
+                    : null;
+                return (
+                  <article key={ex.question} className="cc-mobile-card">
+                    {cmdHref ? (
+                      <a href={cmdHref} className="cc-example-q cc-example-q-link">
+                        {ex.question}
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cc-example-q"
+                        onClick={() => void ask(ex.question)}
+                      >
+                        {ex.question}
+                      </button>
+                    )}
+                    <div className="cc-example-a">{ex.answer}</div>
+                    <div className="cc-live-src" style={{ marginTop: 6 }}>
+                      Source:{" "}
+                      <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
+                        {ex.sourceLabel}
+                      </a>
+                      {cmdHref && (
+                        <>
+                          {" · "}
+                          <a href={cmdHref}>Open in Messages ↗</a>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </section>
 
