@@ -169,6 +169,49 @@ const FLAG_MEANINGS = {
   duplicate_suspect: "Another dataset in the same source has a near-identical title.",
 };
 
+const ZERO_HINT =
+  "Nothing matched. The city may use other words for this: realValues lists the most common values of each field you filtered on. If one means what the question asks (e.g. pavement_defect for potholes), query again with it and say which label you counted.";
+
+/**
+ * The text fields a SoQL filter compares against quoted words, e.g. "service_subtype" in
+ * "lower(service_subtype) like '%pothole%'" or "status = 'Open'". Date ranges (>, <, between)
+ * are left out: only label-like comparisons are worth showing real values for.
+ */
+export function labelFields(filter: string | undefined): string[] {
+  if (!filter) return [];
+  const found = new Set<string>();
+  const pattern = /(?:\b(?:lower|upper)\(\s*)?\b([A-Za-z_][\w]*)\s*\)?\s*(?:=|!=|<>|\bnot\s+like\b|\blike\b|\bnot\s+in\b|\bin\b)\s*\(?\s*'/gi;
+  for (const m of filter.matchAll(pattern)) {
+    const field = m[1];
+    if (!/^(and|or|not|lower|upper)$/i.test(field)) found.add(field);
+  }
+  return [...found].slice(0, 3);
+}
+
+/** The most common real values of each label field a filter used, so a wrong guess at a label can be corrected. */
+async function realLabels(
+  adapter: ReturnType<typeof adapterFor>,
+  portal: ReturnType<typeof getPortal>,
+  meta: Awaited<ReturnType<typeof completeMeta>>,
+  filter: string | undefined,
+): Promise<Record<string, unknown[]> | null> {
+  if (portal.platform !== "socrata") return null;
+  const fields = labelFields(filter);
+  if (!fields.length) return null;
+  const out: Record<string, unknown[]> = {};
+  await Promise.all(
+    fields.map(async (field) => {
+      try {
+        const { rows } = await adapter.rows(portal, meta, { limit: 40, offset: 0, groupBy: field });
+        out[field] = rows.map((r) => r[field]).filter((v) => v !== undefined && v !== null);
+      } catch {
+        // A field that cannot be grouped is left out; the zero still stands.
+      }
+    }),
+  );
+  return Object.keys(out).length ? out : null;
+}
+
 export function registerTools(server: McpServer, options: { canWrite: boolean }) {
   server.registerTool(
     "list_portals",
@@ -362,25 +405,32 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
       annotations: { readOnlyHint: true },
     },
     async ({ city: c, id, filter, fields, order, limit, offset, layer, count_only, group_by }) => {
+      let fieldNames: string[] = [];
       try {
         const source = await resolveSource(c, id);
         const portal = getPortal(source);
         const meta = await completeMeta(source, id);
+        fieldNames = meta.columns.map((col) => col.field);
         const adapter = adapterFor(portal.platform);
         if (count_only) {
+          const count = await adapter.count(portal, meta, filter);
+          const labels = count === 0 ? await realLabels(adapter, portal, meta, filter) : null;
           return text({
             title: meta.title,
             sourceUrl: meta.sourceUrl,
             dataUpdatedAt: meta.dataUpdatedAt ?? null,
             filter: filter ?? null,
-            count: await adapter.count(portal, meta, filter),
+            count,
+            ...(labels ? { noMatchHint: ZERO_HINT, realValues: labels } : {}),
           });
         }
         if (group_by && portal.platform !== "socrata") {
           return failure(new Error(`group_by works on Socrata portals only; this dataset is on ${portal.platform}. Use count_only with a filter per value instead.`));
         }
         const result = await adapter.rows(portal, meta, { limit, offset, filter, fields, order, layer, groupBy: group_by });
+        const labels = result.rows.length === 0 && !offset ? await realLabels(adapter, portal, meta, filter) : null;
         return text({
+          ...(labels ? { noMatchHint: ZERO_HINT, realValues: labels } : {}),
           title: meta.title,
           sourceUrl: meta.sourceUrl,
           dataUpdatedAt: meta.dataUpdatedAt ?? null,
@@ -390,6 +440,10 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
           rows: result.rows,
         });
       } catch (e) {
+        // A wrong field name is the usual cause; giving the real ones saves a get_dataset call.
+        if (fieldNames.length) {
+          return failure(new Error(`${(e as Error).message}\nThis dataset's fields: ${fieldNames.slice(0, 60).join(", ")}`));
+        }
         return failure(e);
       }
     },
