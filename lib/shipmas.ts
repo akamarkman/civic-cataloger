@@ -22,13 +22,16 @@ export async function countTexter(sender: string, fetchImpl: typeof fetch = fetc
   const normalized = sender.includes("@") ? sender.trim().toLowerCase() : sender.replace(/[^\d+]/g, "");
   if (!projectId || !ingestKey || !normalized) return;
   try {
-    await fetchImpl(USERS_ENDPOINT, {
+    const response = await fetchImpl(USERS_ENDPOINT, {
       method: "POST",
       headers: { "content-type": "application/json", "x-ms-ingest-key": ingestKey },
       body: JSON.stringify({ project_id: projectId, channel: "linq", hashed_person_id: eventPersonId(ingestKey, projectId, "linq", normalized) }),
       signal: AbortSignal.timeout(3000),
     });
-  } catch {
+    // The event's answer, never the person: so a count it turned away can be seen in the logs.
+    console.log(`shipmas count: ${response.status} ${(await response.text()).slice(0, 200)}`);
+  } catch (error) {
     // A failed count is not worth a failed reply.
+    console.log(`shipmas count failed: ${error instanceof Error ? error.name : "unknown"}`);
   }
 }
