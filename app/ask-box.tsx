@@ -128,16 +128,47 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
 
 const HERO_PILLS = EXAMPLE_SHOWCASE.slice(0, 3);
 
-const SPOTLIGHT_TOPICS: Array<{ id: string; label: string }> = [
-  { id: "potholes", label: "Potholes" },
-  { id: "illegal-dumping", label: "Illegal dumping" },
-  { id: "street-cleaning", label: "Street cleaning" },
-  { id: "abandoned-vehicles", label: "Abandoned cars" },
-  { id: "graffiti", label: "Graffiti" },
-  { id: "storm-drains", label: "Storm drains" },
-  { id: "earthquakes", label: "Earthquakes (USGS)" },
-  { id: "weather-alerts", label: "Storm alerts (NWS)" },
+const SPOTLIGHT_TOPICS: Array<{ id: string; label: string; cmd: string }> = [
+  { id: "potholes", label: "Potholes", cmd: "potholes" },
+  { id: "illegal-dumping", label: "Illegal dumping", cmd: "dumping" },
+  { id: "street-cleaning", label: "Street cleaning", cmd: "street cleaning" },
+  { id: "abandoned-vehicles", label: "Abandoned cars", cmd: "abandoned cars" },
+  { id: "graffiti", label: "Graffiti", cmd: "graffiti" },
+  { id: "storm-drains", label: "Storm drains", cmd: "storm drains" },
+  { id: "earthquakes", label: "Earthquakes (USGS)", cmd: "earthquakes" },
+  { id: "weather-alerts", label: "Storm alerts (NWS)", cmd: "weather alerts" },
 ];
+
+const TOPIC_CMD_MAP: Record<string, string> = {
+  potholes: "potholes",
+  "illegal-dumping": "dumping",
+  "street-cleaning": "street cleaning",
+  "abandoned-vehicles": "abandoned cars",
+  encampments: "encampments",
+  graffiti: "graffiti",
+  "storm-drains": "storm drains",
+  "streetlights-trees": "streetlights",
+  earthquakes: "earthquakes",
+  "weather-alerts": "weather alerts",
+  "city-digest": "311",
+};
+
+function makeSubscribeCommand(
+  cityKey: string,
+  topicId: string,
+  cadence: "daily" | "weekly",
+  cities: CityOption[],
+): string {
+  const topicWord = TOPIC_CMD_MAP[topicId] ?? topicId;
+  if (topicId === "earthquakes" || topicId === "weather-alerts") {
+    return `SUBSCRIBE ${topicWord} ${cadence}`;
+  }
+  const cityName =
+    cityKey === "san-francisco"
+      ? "SF"
+      : cities.find((c) => c.key === cityKey)?.name ?? cityKey.replace(/-/g, " ");
+  return `SUBSCRIBE ${cityName} ${topicWord} ${cadence}`;
+}
 
 const FALLBACK_CITIES: CityOption[] = [
   { key: "san-francisco", name: "San Francisco", live311: true },
@@ -335,13 +366,12 @@ export default function AskBox({
   const [topicOptions, setTopicOptions] = useState<TopicOption[]>(FALLBACK_TOPICS);
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
 
-  // Landing-page 311 quick-subscribe state
+  // Landing-page 311 live preview + iMessage handoff state
   const [spotCity, setSpotCity] = useState("san-francisco");
   const [spotTopic, setSpotTopic] = useState("potholes");
   const [spotCadence, setSpotCadence] = useState<"daily" | "weekly">("weekly");
   const [spotBusy, setSpotBusy] = useState(false);
   const [spotError, setSpotError] = useState<string | null>(null);
-  const [spotSubId, setSpotSubId] = useState<number | null>(null);
   const [spotDigest, setSpotDigest] = useState<DigestPreview | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
@@ -568,10 +598,8 @@ export default function AskBox({
     }
   }
 
-  async function subscribeFromSpotlight() {
+  async function previewFromSpotlight() {
     if (!spotCity || spotBusy) return;
-    const activeConv = convId || getOrCreateConversationId();
-    if (!convId) setConvId(activeConv);
     setSpotBusy(true);
     setSpotError(null);
     try {
@@ -579,7 +607,7 @@ export default function AskBox({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          conversation: activeConv,
+          previewOnly: true,
           city: spotCity,
           topic: spotTopic,
           cadence: spotCadence,
@@ -587,30 +615,11 @@ export default function AskBox({
       });
       const b = await r.json();
       if (!r.ok) throw new Error(b.error ?? `Error ${r.status}`);
-      if (Array.isArray(b.subscriptions)) setSubscriptions(b.subscriptions);
-      setSpotSubId(b.subscription?.id ?? null);
       setSpotDigest(b.digest ?? null);
     } catch (e) {
       setSpotError((e as Error).message);
     } finally {
       setSpotBusy(false);
-    }
-  }
-
-  async function unsubscribeFromSpotlight() {
-    if (!spotSubId) return;
-    const activeConv = convId || getOrCreateConversationId();
-    try {
-      const r = await fetch(
-        `/api/subscriptions?conversation=${encodeURIComponent(activeConv)}&id=${spotSubId}`,
-        { method: "DELETE" },
-      );
-      const b = await r.json();
-      if (r.ok && Array.isArray(b.subscriptions)) setSubscriptions(b.subscriptions);
-      setSpotSubId(null);
-      setSpotDigest(null);
-    } catch {
-      /* ignore */
     }
   }
 
@@ -641,6 +650,10 @@ export default function AskBox({
   const stampSeconds = badge?.latencyMs ? `${(badge.latencyMs / 1000).toFixed(1)}s` : "2.2s";
   const ctaLabel = phoneNumber ? `Text START to ${displayPhone}` : "Text line opening soon";
   const smsHref = phoneNumber ? `sms:${phoneNumber}?&body=START` : undefined;
+  const spotCommand = makeSubscribeCommand(spotCity, spotTopic, spotCadence, cityOptions);
+  const spotSmsHref = phoneNumber
+    ? `sms:${phoneNumber}?&body=${encodeURIComponent(spotCommand)}`
+    : undefined;
 
   return (
     <div className="cc-shell">
@@ -1305,13 +1318,27 @@ export default function AskBox({
 
                 <button
                   type="button"
-                  className="cc-btn-green cc-alerts-submit"
+                  className="cc-btn-outline cc-alerts-preview-btn"
                   disabled={spotBusy}
-                  onClick={() => void subscribeFromSpotlight()}
+                  onClick={() => void previewFromSpotlight()}
                 >
-                  {spotBusy ? "Loading digest..." : "Subscribe & preview"}
+                  {spotBusy ? "Loading preview..." : "Preview live digest"}
                 </button>
+
+                {spotSmsHref ? (
+                  <a href={spotSmsHref} className="cc-btn-green cc-alerts-submit">
+                    <ChatBubbleIcon size={15} />
+                    <span>Subscribe by text</span>
+                  </a>
+                ) : null}
               </div>
+
+              {phoneNumber && (
+                <p className="cc-alerts-sms-hint">
+                  Or text <code>{spotCommand}</code> to <strong>{displayPhone}</strong> for automatic{" "}
+                  {spotCadence} updates &middot; Reply <code>UNSUBSCRIBE</code> anytime.
+                </p>
+              )}
 
               {spotError && <div className="cc-msg-error" style={{ marginTop: 10 }}>{spotError}</div>}
 
@@ -1319,17 +1346,15 @@ export default function AskBox({
                 <div className="cc-spot-digest">
                   <div className="cc-sub-head">
                     <span className="cc-sub-badge">
-                      SUBSCRIBED &middot; {spotDigest.cadence.toUpperCase()}
+                      LIVE PREVIEW &middot; {spotDigest.cadence.toUpperCase()}
                     </span>
-                    {spotSubId && (
-                      <button
-                        type="button"
-                        className="cc-sub-dismiss"
-                        onClick={() => void unsubscribeFromSpotlight()}
-                      >
-                        Unsubscribe
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="cc-sub-dismiss"
+                      onClick={() => setSpotDigest(null)}
+                    >
+                      Close preview
+                    </button>
                   </div>
                   <div className="cc-sub-digest-headline">{spotDigest.headline}</div>
                   <div className="cc-sub-digest-period">{spotDigest.periodLabel}</div>
@@ -1353,6 +1378,12 @@ export default function AskBox({
                     >
                       {spotDigest.sourceTitle} ↗
                     </a>
+                    {spotSmsHref && (
+                      <>
+                        {" · "}
+                        <a href={spotSmsHref}>Get this {spotDigest.cadence} by text ↗</a>
+                      </>
+                    )}
                   </div>
                 </div>
               )}

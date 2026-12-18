@@ -151,15 +151,20 @@ export async function upsertSubscription(
   city: string,
   topic: SubscriptionTopic,
   cadence: SubscriptionCadence,
+  chatId?: string | null,
 ): Promise<SubscriptionRecord> {
   const query = await db();
   const rows = await query(
-    `insert into subscriptions (subscriber, channel, city, topic, cadence, active)
-     values ($1, $2, $3, $4, $5, true)
+    `insert into subscriptions (subscriber, channel, city, topic, cadence, active, chat_id)
+     values ($1, $2, $3, $4, $5, true, $6)
      on conflict (subscriber, city, topic)
-     do update set cadence = excluded.cadence, active = true, created_at = now()
+     do update set
+       cadence = excluded.cadence,
+       active = true,
+       chat_id = coalesce(excluded.chat_id, subscriptions.chat_id),
+       created_at = now()
      returning id, city, topic, cadence, created_at`,
-    [subscriber, channel, city, topic, cadence],
+    [subscriber, channel, city, topic, cadence, chatId ?? null],
   );
   const r = rows[0];
   return {
@@ -172,6 +177,59 @@ export async function upsertSubscription(
     live311: isLive311City(String(r.city)),
     createdAt: new Date(String(r.created_at)).toISOString(),
   };
+}
+
+export async function cancelAllSubscriptions(subscriber: string): Promise<number> {
+  const query = await db();
+  const rows = await query(
+    `update subscriptions set active = false where subscriber = $1 and active = true returning id`,
+    [subscriber],
+  );
+  return rows.length;
+}
+
+export interface DueLinqSubscription {
+  id: number;
+  subscriber: string;
+  chatId: string;
+  city: string;
+  topic: SubscriptionTopic;
+  cadence: SubscriptionCadence;
+}
+
+/** Active Linq text subscriptions due for their next daily (20h+) or weekly (6d+) digest. */
+export async function listDueLinqSubscriptions(now: Date = new Date()): Promise<DueLinqSubscription[]> {
+  const query = await db();
+  const dailyCutoff = new Date(now.getTime() - 20 * 60 * 60 * 1000).toISOString();
+  const weeklyCutoff = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString();
+  const rows = await query(
+    `select id, subscriber, chat_id, city, topic, cadence
+     from subscriptions
+     where channel = 'linq'
+       and active = true
+       and chat_id is not null
+       and (
+         (cadence = 'daily' and (last_sent_at is null or last_sent_at < $1::timestamptz))
+         or
+         (cadence = 'weekly' and (last_sent_at is null or last_sent_at < $2::timestamptz))
+       )
+     order by id asc
+     limit 100`,
+    [dailyCutoff, weeklyCutoff],
+  );
+  return rows.map((r) => ({
+    id: Number(r.id),
+    subscriber: String(r.subscriber),
+    chatId: String(r.chat_id),
+    city: String(r.city),
+    topic: r.topic as SubscriptionTopic,
+    cadence: r.cadence === "daily" ? "daily" : "weekly",
+  }));
+}
+
+export async function markSubscriptionSent(id: number): Promise<void> {
+  const query = await db();
+  await query(`update subscriptions set last_sent_at = now() where id = $1`, [id]);
 }
 
 export async function listSubscriptions(subscriber: string): Promise<SubscriptionRecord[]> {
@@ -514,4 +572,176 @@ export async function buildLiveDigest(
         ? "Tracks San Jose's 311 Service Request Data and portal updates."
         : `${cityName} does not publish a live 311 feed yet — this subscription tracks newly updated public datasets for ${cityName} instead.`,
   };
+}
+
+const CITY_SHORTHANDS: Array<[RegExp, string]> = [
+  [/\bsf\b/i, "san-francisco"],
+  [/\bsj\b/i, "san-jose"],
+  [/\boak\b/i, "oakland"],
+  [/\bberk\b/i, "berkeley"],
+  [/\bpa\b/i, "palo-alto"],
+];
+
+const TOPIC_SHORT_COMMANDS: Record<SubscriptionTopic, string> = {
+  potholes: "potholes",
+  "illegal-dumping": "dumping",
+  "street-cleaning": "street cleaning",
+  "abandoned-vehicles": "abandoned cars",
+  encampments: "encampments",
+  graffiti: "graffiti",
+  "storm-drains": "storm drains",
+  "streetlights-trees": "streetlights",
+  earthquakes: "earthquakes",
+  "weather-alerts": "weather alerts",
+  "city-digest": "311",
+};
+
+/** Short human-readable SUBSCRIBE text command for a city, topic, and cadence. */
+export function buildSubscribeTextCommand(
+  city: string,
+  topic: SubscriptionTopic,
+  cadence: SubscriptionCadence,
+): string {
+  const topicWord = TOPIC_SHORT_COMMANDS[topic] ?? topic;
+  if (topic === "earthquakes" || topic === "weather-alerts") {
+    return `SUBSCRIBE ${topicWord} ${cadence}`;
+  }
+  const cityLabel = city === "san-francisco" ? "SF" : placeNameFor(city);
+  return `SUBSCRIBE ${cityLabel} ${topicWord} ${cadence}`;
+}
+
+export type ParsedTextSubscriptionCommand =
+  | { action: "subscribe"; city: string; topic: SubscriptionTopic; cadence: SubscriptionCadence }
+  | { action: "list" }
+  | { action: "unsubscribe" }
+  | { action: "help" };
+
+/** Parses SUBSCRIBE / ALERTS / UNSUBSCRIBE text commands with zero AI tokens. */
+export function parseTextSubscriptionCommand(raw: string): ParsedTextSubscriptionCommand | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  if (/^unsubscribe\b/i.test(trimmed)) {
+    return { action: "unsubscribe" };
+  }
+  if (/^(my\s+)?(alerts|subscriptions)\s*[.?!]?$/i.test(trimmed)) {
+    return { action: "list" };
+  }
+  if (!/^(subscribe|sub|alert|alerts)\b/i.test(trimmed)) {
+    return null;
+  }
+
+  const rest = trimmed.replace(/^(subscribe|sub|alert|alerts)\b/i, "").trim();
+  if (!rest) return { action: "help" };
+
+  const cadence: SubscriptionCadence = /\bdaily\b/i.test(rest) ? "daily" : "weekly";
+  const lower = rest.toLowerCase();
+
+  let topic: SubscriptionTopic | null = null;
+  for (const t of SUBSCRIPTION_TOPICS) {
+    if (lower.includes(t.id) || lower.includes(t.id.replace(/-/g, " "))) {
+      topic = t.id;
+      break;
+    }
+  }
+  if (!topic) {
+    const detected = detectSubscriptionSuggestion(rest, null);
+    if (detected) topic = detected.topic;
+  }
+  if (!topic) {
+    if (/\b(dumping|trash|garbage)\b/i.test(rest)) topic = "illegal-dumping";
+    else if (/\b(clean|cleaning|sweep)\b/i.test(rest)) topic = "street-cleaning";
+    else if (/\b(cars?|vehicles?|parking)\b/i.test(rest)) topic = "abandoned-vehicles";
+    else if (/\b(drains?|flood|sewer)\b/i.test(rest)) topic = "storm-drains";
+    else if (/\b(lights?|trees?)\b/i.test(rest)) topic = "streetlights-trees";
+    else if (/\b(weather|storms?|wind)\b/i.test(rest)) topic = "weather-alerts";
+    else if (/\b(quakes?|earthquakes?)\b/i.test(rest)) topic = "earthquakes";
+  }
+
+  let city: string | null = null;
+  for (const p of PLACES) {
+    const shortName = p.name.replace(/, CA$/, "").toLowerCase();
+    if (lower.includes(shortName) || lower.includes(p.key.replace(/-/g, " "))) {
+      city = p.key;
+      break;
+    }
+  }
+  if (!city) {
+    for (const [re, key] of CITY_SHORTHANDS) {
+      if (re.test(rest)) {
+        city = key;
+        break;
+      }
+    }
+  }
+
+  if (!city && (topic === "earthquakes" || topic === "weather-alerts")) {
+    city = PLACES.some((p) => p.key === "bay-area") ? "bay-area" : "san-francisco";
+  }
+  if (!city && !topic) return { action: "help" };
+  if (!city) city = "san-francisco";
+  if (!topic) topic = "city-digest";
+
+  return { action: "subscribe", city, topic, cadence };
+}
+
+/** Formats a live digest into crisp plain text suitable for iMessage / SMS. */
+export function formatDigestForText(digest: DigestPreview, prefix?: string): string {
+  const lines: string[] = [];
+  if (prefix) lines.push(prefix);
+  lines.push(`${digest.headline} (${digest.periodLabel})`);
+  if (digest.breakdown.length > 0) {
+    const top = digest.breakdown.slice(0, 3).map((b) =>
+      digest.live311 ? `- ${b.label}: ${b.count.toLocaleString()}` : `- ${b.label}`,
+    );
+    lines.push(...top);
+  }
+  if (digest.note) lines.push(digest.note);
+  if (digest.sourceUrl.startsWith("http")) {
+    lines.push(`Source: ${digest.sourceUrl}`);
+  }
+  lines.push("Reply UNSUBSCRIBE to stop alerts.");
+  return lines.join("\n");
+}
+
+/** Handles SUBSCRIBE / ALERTS / UNSUBSCRIBE commands on the Linq text line (0 AI tokens). */
+export async function handleLinqSubscriptionCommand(
+  subscriber: string,
+  chatId: string,
+  text: string,
+): Promise<string | null> {
+  const cmd = parseTextSubscriptionCommand(text);
+  if (!cmd) return null;
+
+  if (cmd.action === "help") {
+    return [
+      "To get automatic 311 & Bay Area hazard updates, text:",
+      '- "SUBSCRIBE SF potholes weekly"',
+      '- "SUBSCRIBE Oakland dumping daily"',
+      '- "SUBSCRIBE earthquakes daily"',
+      "Reply ALERTS to view yours or UNSUBSCRIBE to stop.",
+    ].join("\n");
+  }
+
+  if (cmd.action === "unsubscribe") {
+    const count = await cancelAllSubscriptions(subscriber);
+    return count > 0
+      ? `Unsubscribed from ${count} alert${count === 1 ? "" : "s"}. Text SUBSCRIBE anytime to restart.`
+      : "You don't have any active alerts right now.";
+  }
+
+  if (cmd.action === "list") {
+    const active = await listSubscriptions(subscriber);
+    if (active.length === 0) {
+      return 'No active alerts yet. Try texting "SUBSCRIBE SF potholes weekly" or "SUBSCRIBE earthquakes daily".';
+    }
+    const items = active.map((s) => `- ${s.cityName}: ${s.topicLabel} (${s.cadence})`);
+    return ["Your active alerts:", ...items, "Reply UNSUBSCRIBE to turn all alerts off."].join("\n");
+  }
+
+  const saved = await upsertSubscription(subscriber, "linq", cmd.city, cmd.topic, cmd.cadence, chatId);
+  const digest = await buildLiveDigest(saved.city, saved.topic, saved.cadence);
+  await markSubscriptionSent(saved.id);
+  const header = `Subscribed (${saved.cadence}) to ${saved.cityName} — ${saved.topicLabel}. Here is your latest update:`;
+  return formatDigestForText(digest, header);
 }

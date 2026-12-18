@@ -4,6 +4,7 @@ import { hashSender, resetConversation } from "@/lib/conversations";
 import { incomingText, isStop, sendText, startTyping, verifySignature } from "@/lib/linq";
 import { GREETING, isStart, replyTo } from "@/lib/reply";
 import { countTexter } from "@/lib/shipmas";
+import { cancelAllSubscriptions, handleLinqSubscriptionCommand } from "@/lib/subscriptions";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -40,15 +41,33 @@ export async function POST(request: Request) {
   const incoming = incomingText(event);
   if (!incoming) return Response.json({ ok: true, ignored: true });
   if (!(await firstDelivery(incoming.eventId))) return Response.json({ ok: true, duplicate: true });
-  if (isStop(incoming.text)) return Response.json({ ok: true, stopped: true });
-
   const conversation = hashSender(incoming.sender, "linq");
   const key = `reply-${incoming.eventId}`;
+
+  if (isStop(incoming.text)) {
+    const wantsUnsubReply = /^\s*unsubscribe\b/i.test(incoming.text);
+    after(async () => {
+      const n = await cancelAllSubscriptions(conversation);
+      if (wantsUnsubReply) {
+        const msg = n > 0
+          ? `Unsubscribed from ${n} alert${n === 1 ? "" : "s"}. Text SUBSCRIBE anytime to restart.`
+          : "You don't have any active alerts right now.";
+        await sendText(incoming.chatId, msg, key);
+      }
+    });
+    return Response.json({ ok: true, stopped: true });
+  }
+
   after(() => countTexter(incoming.sender));
   after(async () => {
     if (isStart(incoming.text)) {
       // The greeting needs no lookup: send it at once, and forget the old conversation alongside.
       await Promise.all([sendText(incoming.chatId, GREETING, key), resetConversation(conversation)]);
+      return;
+    }
+    const subReply = await handleLinqSubscriptionCommand(conversation, incoming.chatId, incoming.text);
+    if (subReply) {
+      await sendText(incoming.chatId, subReply, key);
       return;
     }
     const typing = startTyping(incoming.chatId);

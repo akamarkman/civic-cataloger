@@ -6,7 +6,7 @@ import { answer, type BrainResult, type ProgressEvent } from "./brain";
 import { answersLastMinute, loadConversation, resetConversation, saveExchange, type Channel } from "./conversations";
 
 export const GREETING =
-  "Hi, I'm Civic Cataloger. Ask me about a Bay Area city's public data and I'll answer with the number and the source. Try: \"How many street trees does San Francisco have?\" or \"How many road problem reports are there in Palo Alto?\"";
+  "Hi, I'm Civic Cataloger. Ask me about a Bay Area city's public data and I'll answer with the number and the source. Try: \"How many street trees does San Francisco have?\" Or text \"SUBSCRIBE SF potholes weekly\" for live 311 alerts.";
 
 const BUSY = "Lots of questions right now. Please try again in a minute.";
 const PER_MINUTE_CAP = 40;
