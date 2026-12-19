@@ -1,6 +1,12 @@
+import type { Contact } from "@/lib/contacts";
 import { hashSender } from "@/lib/conversations";
 import { replyTo } from "@/lib/reply";
 import { detectSubscriptionSuggestion } from "@/lib/subscriptions";
+
+/** The contact as the web box shows it: name, phone and the page to open. */
+function contactOut(c: Contact | null) {
+  return c ? { name: c.name, phone: c.phone, url: c.url } : null;
+}
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -43,12 +49,12 @@ export async function POST(request: Request) {
     (request.headers.get("accept") ?? "").includes("text/event-stream");
 
   if (!wantsStream) {
-    const { reply, brain } = await replyTo(conversation, "web", message);
+    const { reply, brain, contact: codeContact } = await replyTo(conversation, "web", message);
     return Response.json({
       reply,
       conversation: raw,
       sources: brain?.sources ?? [],
-      contact: brain?.contact ? { name: brain.contact.name, phone: brain.contact.phone, url: brain.contact.url } : null,
+      contact: contactOut(brain?.contact ?? codeContact ?? null),
       model: brain?.model ?? null,
       latencyMs: brain?.latencyMs ?? null,
       tokensPerSec: brain?.tokensPerSec ?? null,
@@ -67,14 +73,14 @@ export async function POST(request: Request) {
       controller.enqueue(encoder.encode(`: stream-open\n\n`));
       send("progress", { step: "connect", label: immediateProgressLabel(message) });
       try {
-        const { reply, brain } = await replyTo(conversation, "web", message, (progress) => {
+        const { reply, brain, contact: codeContact } = await replyTo(conversation, "web", message, (progress) => {
           send("progress", progress);
         });
         send("done", {
           reply,
           conversation: raw,
           sources: brain?.sources ?? [],
-      contact: brain?.contact ? { name: brain.contact.name, phone: brain.contact.phone, url: brain.contact.url } : null,
+      contact: contactOut(brain?.contact ?? codeContact ?? null),
           model: brain?.model ?? null,
           latencyMs: brain?.latencyMs ?? null,
           tokensPerSec: brain?.tokensPerSec ?? null,
