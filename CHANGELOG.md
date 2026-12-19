@@ -42,13 +42,19 @@ Feedback, from peer reviewer @arabella on v2: "too much text."
 
 Code: `13db3e0`, `0a13271`, `4c88381`, `41e9b51`, `7e66add`, `0619e4e`.
 
-## v3, Dec 17: clearer headline, real users counted
+## v3, Dec 17: every number says what it counted
 
+Feedback, from peer reviewer @plucky-koala on v2: wants "a one-line note on what a count includes (e.g. open vs. all reports)", and the embedded preview inside the event site stayed blank.
+
+What we changed:
+
+- Every answer says what was counted: the filters it used (for example "status Open") or "all records counted", so a number can be sanity-checked. San Francisco files potholes under "Street Defect" with subtype "pavement_defect", not "pothole"; the answer now names that exactly, and an empty lookup reports the real values of the field instead of a silent zero.
+- Blank preview: we loaded the page at every embedding setting and it rendered each time; the site sends no headers that block embedding. We could not reproduce it.
+- Slow lookups no longer sink an answer.
 - Headline changed to "Citywide open data, one text away."
 - Real outside users counted for the event: the event visitor counter on every page, and each texter counted by a keyed hash, never the phone number.
-- Answers say what was counted (the filters, or "all records") so a number can be sanity-checked; San Francisco's pothole label named exactly. This came from team testing: a number with no filters shown could not be checked, and San Francisco files potholes under "Street Defect", not "pothole".
 
-Code: `01994d8`, `b4bfc9a`, `e465bad`, `270939d`.
+Code: `e465bad`, `4c4abb6`, `270939d`, `01994d8`, `b4bfc9a`.
 
 ## v2, Dec 17: the text line, and no more silent wait
 

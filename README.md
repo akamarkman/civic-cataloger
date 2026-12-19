@@ -58,7 +58,7 @@ Six versions shipped during the week; the full list is in [CHANGELOG.md](CHANGEL
 |---|---|---|
 | v1 (Dec 17) | Ask any of 34 Bay Area places on the web, get the number with its source; 10,722 datasets under one search; Nebius model | First release |
 | v2 (Dec 17) | Live progress steps instead of a silent wait; the city's last-updated date beside every answer; **the text line goes live** | Peer review by @lu403369069lu: "the 'Looking up' state sat silent ... add progress steps; also surface the dataset's last-updated date" |
-| v3 (Dec 17) | Clearer headline; real-user counting | Event requirement |
+| v3 (Dec 17) | Every answer says what was counted (the filters, such as "status Open", or "all records counted"); San Francisco's pothole category named exactly; clearer headline; real-user counting | Peer review by @plucky-koala: wants "a one-line note on what a count includes (e.g. open vs. all reports)" |
 | v4 (Dec 18) | Text SUBSCRIBE for 311 and hazard alerts; home page rebuilt around texting and then simplified | Peer review by @arabella: "too much text" |
 | v5 (Dec 18) | Says upfront it answers only from city data; never invents a number; names the right city contact when it can't answer; every answer under 15 s (slowest was 25 s, 3 of 18 failed; now none over 12 s) | Our own testing: some answers were slow (Palo Alto up to 25 s) and the model could fill gaps from memory |
 | v6 (Dec 18) | Home page rebuilt around "Heard a number at city hall? Check it by text." for all ages; catalog page redesigned | Our use case: checking claims at council meetings |
@@ -73,6 +73,7 @@ Real texters are counted with the event's own counter: each sender is sent as a 
 |---|---|---|
 | Outside user (not a builder or peer tester) | Wanted information about **Concord**. | Concord publishes no open data portal, so there is nothing to look up; about 80 Bay Area cities are in the same position. The reply says plainly that Concord can't be looked up, and it doesn't guess. When county data exists, the reply points there instead: for example, Contra Costa County's pothole layer for county roads, or nearby covered cities such as Richmond and Berkeley. Checked live on Dec 19. |
 | Peer reviewer @lu403369069lu | "The 'Looking up' state sat silent ... add progress steps; also surface the dataset's last-updated date." | v2: live progress steps, and the city's last-updated date beside every answer. |
+| Peer reviewer @plucky-koala | Wanted "a one-line note on what a count includes (e.g. open vs. all reports)"; also saw a blank preview inside the event site. | v3: every answer now says what it counted ("574 open pothole reports ... status Open", "all records counted"). We tested the blank preview at every embedding setting and could not reproduce it; the page blocks no embedding. |
 | Peer reviewer @arabella | "Too much text." | v4: simpler home page, shorter subtitle, clearer Ask button, simpler examples on phones. |
 
 ## How it works
