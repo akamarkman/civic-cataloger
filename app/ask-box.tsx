@@ -247,107 +247,6 @@ function BayAreaLogo({ size = 38 }: { size?: number }) {
   );
 }
 
-function BayAreaBackdrop() {
-  return (
-    <div className="cc-bay-backdrop" aria-hidden="true">
-      <svg
-        viewBox="0 0 1440 340"
-        preserveAspectRatio="xMidYMax slice"
-        className="cc-bay-svg"
-        fill="none"
-      >
-        {/* Distant mist hills */}
-        <path
-          d="M0 190 Q170 120 360 175 T760 185 T1140 160 Q1300 142 1440 172 L1440 340 L0 340 Z"
-          fill="#DDE8EA"
-          opacity="0.72"
-        />
-        <path
-          d="M0 222 Q240 170 490 215 T1010 218 Q1230 195 1440 215 L1440 340 L0 340 Z"
-          fill="#CFE0E4"
-          opacity="0.78"
-        />
-
-        {/* Soft muted Golden Gate Bridge silhouette near center-right */}
-        <g stroke="#C69577" fill="none" opacity="0.55">
-          {/* Main cables */}
-          <path d="M510 210 Q605 205 660 95 Q765 210 870 95 Q925 205 1020 210" strokeWidth="3" />
-          {/* Road deck */}
-          <line x1="485" y1="212" x2="1045" y2="212" strokeWidth="4.5" />
-          {/* Left tower */}
-          <line x1="654" y1="92" x2="654" y2="246" strokeWidth="5" />
-          <line x1="666" y1="92" x2="666" y2="246" strokeWidth="5" />
-          <line x1="654" y1="120" x2="666" y2="120" strokeWidth="3.5" />
-          <line x1="654" y1="152" x2="666" y2="152" strokeWidth="3.5" />
-          <line x1="654" y1="184" x2="666" y2="184" strokeWidth="3.5" />
-          {/* Right tower */}
-          <line x1="864" y1="92" x2="864" y2="246" strokeWidth="5" />
-          <line x1="876" y1="92" x2="876" y2="246" strokeWidth="5" />
-          <line x1="864" y1="120" x2="876" y2="120" strokeWidth="3.5" />
-          <line x1="864" y1="152" x2="876" y2="152" strokeWidth="3.5" />
-          <line x1="864" y1="184" x2="876" y2="184" strokeWidth="3.5" />
-          {/* Subtle suspender wires */}
-          <g strokeWidth="1.2" opacity="0.65">
-            <line x1="690" y1="142" x2="690" y2="212" />
-            <line x1="715" y1="166" x2="715" y2="212" />
-            <line x1="740" y1="182" x2="740" y2="212" />
-            <line x1="765" y1="190" x2="765" y2="212" />
-            <line x1="790" y1="182" x2="790" y2="212" />
-            <line x1="815" y1="166" x2="815" y2="212" />
-            <line x1="840" y1="142" x2="840" y2="212" />
-          </g>
-        </g>
-
-        {/* Subtle SF skyline silhouettes on far right */}
-        <g fill="#D1DEE2" opacity="0.85">
-          {/* Transamerica-style spire */}
-          <polygon points="1220,210 1236,92 1252,210" />
-          <rect x="1182" y="148" width="28" height="70" rx="2" />
-          <rect x="1264" y="138" width="32" height="80" rx="2" />
-          <rect x="1308" y="160" width="26" height="58" rx="2" />
-        </g>
-
-        {/* Bay water curve */}
-        <path
-          d="M0 245 Q360 232 720 250 T1440 242 L1440 340 L0 340 Z"
-          fill="#DAE8EC"
-        />
-
-        {/* Warm sunlit sand shoreline sweeping from right to bottom */}
-        <path
-          d="M420 340 Q620 278 860 272 Q1120 264 1440 226 L1440 340 Z"
-          fill="#EFE5D4"
-        />
-        <path
-          d="M0 318 Q280 296 540 320 T1060 315 Q1270 302 1440 312 L1440 340 L0 340 Z"
-          fill="#EAE0CE"
-          opacity="0.85"
-        />
-
-        {/* Soft pastel neighborhood houses & trees on right */}
-        <g opacity="0.82">
-          {/* House 1 */}
-          <rect x="1256" y="218" width="44" height="36" fill="#FAF6EE" stroke="#DDD2BF" strokeWidth="1.2" />
-          <polygon points="1252,218 1278,196 1304,218" fill="#D4A387" />
-          <rect x="1272" y="232" width="12" height="14" rx="1" fill="#BACCD1" />
-          {/* House 2 */}
-          <rect x="1312" y="206" width="52" height="48" fill="#F6F0E4" stroke="#DDD2BF" strokeWidth="1.2" />
-          <polygon points="1308,206 1338,182 1368,206" fill="#B5C9C0" />
-          <rect x="1325" y="220" width="10" height="12" rx="1" fill="#C4D4D8" />
-          <rect x="1342" y="220" width="10" height="12" rx="1" fill="#C4D4D8" />
-          {/* House 3 */}
-          <rect x="1372" y="224" width="42" height="34" fill="#FAF6EE" stroke="#DDD2BF" strokeWidth="1.2" />
-          <polygon points="1368,224 1393,204 1418,224" fill="#D9B88C" />
-          {/* Soft trees */}
-          <circle cx="1238" cy="240" r="14" fill="#A9C4B8" />
-          <circle cx="1308" cy="246" r="12" fill="#9BB9AB" />
-          <circle cx="1416" cy="244" r="15" fill="#A9C4B8" />
-        </g>
-      </svg>
-    </div>
-  );
-}
-
 function ConeIcon() {
   return (
     <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1096,7 +995,6 @@ export default function AskBox({
         /* ---------- Bay Area Civic Landing View ---------- */
         <>
           <section className="cc-hero-band">
-            <BayAreaBackdrop />
             <main className="cc-hero-wrap">
               <div className="cc-hero-left">
                 <h1 className="cc-h1">
