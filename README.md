@@ -1,26 +1,85 @@
-# Civic Cataloger
+# Civic Cataloger: check a city number by text
 
-An MCP server that gives any AI assistant one set of tools across city open-data portals
-(Socrata, CKAN, ArcGIS), and a permanent catalog the AI writes as it works: summaries,
-column definitions, subject headings, coverage, data-quality flags, and links between
-datasets. Exports to Markdown, DCAT-US, and MARC21 (MARCXML).
+**Merry Shipmas 2026 entry, Linq challenge "One Text Away"** (add-ons: Nebius, Shelled AI).
 
-Cities: Palo Alto (ArcGIS), San Francisco (Socrata), San Jose (CKAN). Add one in `lib/portals.ts`.
+Heard a number at a city council meeting and want to check it? Text the question. Civic Cataloger looks it up in the city's own open data and texts back the real number, what was counted, and a link to the source. No app, no account.
 
-## Addresses
+**Try it now**
 
-- `/` live catalog page
+1. Text **START** to **(415) 825-1345** (iMessage or SMS).
+2. Ask: *How many street trees does San Francisco have?*
+3. Follow up: *How many open pothole reports?* (it remembers the city)
+4. No iPhone? Ask the same thing in the box on **https://civic-cataloger.vercel.app**.
+
+It covers **34 Bay Area cities, counties and the region, and 10,722 public datasets** from four different city portal systems (Socrata, CKAN, ArcGIS, Junar). If the data cannot answer, it says so and gives the right city phone number instead of guessing.
+
+| Ask on the web, same brain as the text line | The catalog behind it |
+|---|---|
+| ![A real answer with its source link, the date the city last updated the data, and the response time](docs/screenshots/answer.png) | ![The catalog: 10,722 datasets across 34 places, with plain-English guides and quality notes](docs/screenshots/catalog.png) |
+
+![Home page: "Heard a number at city hall? Check it by text." with the Text START button and a web box](docs/screenshots/home.png)
+
+## What it does
+
+- **Answers by text** with a real number from a live query of the city's data, the filters it used ("all records counted", "status Open"), the source link, and the dataset's last-updated date. Replies arrive in under 15 seconds; most take 3 to 8.
+- **Never makes up a number.** Every figure comes from a lookup. When the data has no answer, the reply says so and ends with a checked official contact (for example Palo Alto City Clerk), picked by code from a list copied from the cities' own websites, never written by the AI.
+- **Alerts by text:** text SUBSCRIBE to get daily 311 updates (potholes, graffiti, dumping and more) or earthquake and weather warnings for a city; ALERTS OFF stops them.
+- **A catalog that grows every night.** Behind the answers is a permanent catalog of every dataset: what the city published, what we measured (row counts, empty columns, staleness), and plain-English guides written by AI, each kept apart. A nightly job describes the next best datasets.
+- **Works inside Claude too.** The same catalog is an MCP server: in Claude, Settings > Connectors > Add custom connector > `https://civic-cataloger.vercel.app/api/mcp` (read-only). Then ask Claude about any Bay Area city's data.
+
+## Linq requirements, and where each is met
+
+| Requirement | Where it is met | Checked by |
+|---|---|---|
+| Working Linq number | (415) 825-1345, webhook at `app/api/linq/route.ts` | Live: text START |
+| Companion page, no sign-in, one-tap Text START near the top | `https://civic-cataloger.vercel.app`, `sms:+14158251345?&body=START` link in `app/ask-box.tsx` | Live page |
+| Health check `GET /api/health` | `app/api/health/route.ts` (database, model and text line status) | [/api/health](https://civic-cataloger.vercel.app/api/health) |
+| Last 5 turns, phones and emails blanked `GET /api/turns` | `app/api/turns/route.ts`, blanking in `redact()` in `lib/conversations.ts` (applied before anything is saved) | `test/brain.test.ts` "phone numbers and emails are blanked", [/api/turns](https://civic-cataloger.vercel.app/api/turns) |
+| Web box answering like the text line `POST /api/brain` | `app/api/brain/route.ts`; text line and web box share one reply function, `replyTo()` in `lib/reply.ts` | `test/brain.test.ts` |
+| Every incoming text verified as from Linq (`whsec_` secret, `webhook-id` / `-timestamp` / `-signature`, older than 5 minutes rejected) | `verifySignature()` in `lib/linq.ts` | `test/linq.test.ts` "linq webhook signature" (4 cases) |
+| Our own outgoing echoes and group chats ignored | `incomingText()` in `lib/linq.ts` | `test/linq.test.ts` "our own messages, group chats ... are ignored" |
+| A text Linq delivers twice is answered once | `firstDelivery()` in `app/api/linq/route.ts` (event id stored once) | Live |
+| Real work, not an echo: looks up, counts, calculates | Live queries on four portal types (`lib/adapters/`), averages and totals worked out in code (`lib/brain.ts`) | `test/speed.test.ts`, [accuracy benchmark](https://civic-cataloger.vercel.app/benchmark) (13 questions, scored live) |
+| Each reply under 15 seconds | 12.5 s answer budget, per-lookup cutoffs, stalled lookups resent, one retry when the model is overloaded | `test/speed.test.ts`; measured on 18 real questions: none over 12 s |
+| Phone numbers never stored or logged | Each texter becomes a keyed hash (`hashSender()` in `lib/conversations.ts`) | `test/brain.test.ts` "a sender hash ... does not contain the number" |
+| Real users counted without exposing numbers (HMAC-SHA256, `channel: "linq"`) | `countTexter()` in `lib/shipmas.ts`, plus the event `/u.js` tag in `app/layout.tsx` | `test/shipmas.test.ts` "sends a hashed id, never the phone number" |
+| STOP stops replies | `isStop()` in `lib/linq.ts` | `test/linq.test.ts` "STOP words are recognised" |
+
+## Add-ons
+
+- **Nebius.** Every answer is written by the open model `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast` on Nebius Token Factory (`api.tokenfactory.nebius.com`, set in `lib/brain.ts`). We picked it by grading models side by side on our 13 benchmark questions (about 10 of 13 right, median 5 s). The web box shows the model and response time on every answer.
+- **Shelled AI.** Shelled's agent fixed our benchmark scorer so "down 5.1%" counts as -5.1, with a test, and fixed the catalog page's Copy button. Both are live. Commit [`4b77613`](https://github.com/akamarkman/civic-cataloger/commit/4b776130246faa629799ca81d2370a740a5d2c84).
+
+## Versions and the feedback behind them
+
+Six versions shipped during the week; the full list is in [CHANGELOG.md](CHANGELOG.md). Short form:
+
+| Version | What changed | Why |
+|---|---|---|
+| v1 (Dec 17) | Ask any of 34 Bay Area places on the web, get the number with its source; 10,722 datasets under one search; Nebius model | First release |
+| v2 (Dec 17) | Live progress steps instead of a silent wait; the city's last-updated date beside every answer; **the text line goes live** | Peer review by @lu403369069lu: "the 'Looking up' state sat silent ... add progress steps; also surface the dataset's last-updated date" |
+| v3 (Dec 17) | Clearer headline; real-user counting | Event requirement |
+| v4 (Dec 18) | Text SUBSCRIBE for 311 and hazard alerts; home page rebuilt around texting and then simplified | Peer review by @arabella: "too much text" |
+| v5 (Dec 18) | Says upfront it answers only from city data; never invents a number; names the right city contact when it can't answer; every answer under 15 s (slowest was 25 s, 3 of 18 failed; now none over 12 s) | Our own testing: some answers were slow (Palo Alto up to 25 s) and the model could fill gaps from memory |
+| v6 (Dec 18) | Home page rebuilt around "Heard a number at city hall? Check it by text." for all ages; catalog page redesigned | Our use case: checking claims at council meetings |
+
+## Real users
+
+Real texters are counted with the event's own counter: each sender is sent as a keyed hash, never the phone number, and the event `/u.js` tag counts web visitors. The first outside texter was counted on Dec 18. The last five conversations (numbers and emails blanked) are always public at [/api/turns](https://civic-cataloger.vercel.app/api/turns).
+
+## How it works
+
+- **One brain, two doors.** The text line (`/api/linq`) and the web box (`/api/brain`) call the same `replyTo()`, so every fix ships to both.
+- **Code attaches the facts the AI must not invent:** source links, last-updated dates and contact phone numbers come from the data and a checked list, not from the model.
+- **Where facts come from.** Every catalog record keeps three sections apart: `fromCity` (what the city published, plus the raw platform response), `measured` (computed from the data: row counts, empty columns, date range, staleness, duplicates) and `aiInferred` (written by an AI, with confidence and evidence). Exports to Markdown, DCAT-US and MARC21 (MARCXML).
+
+### Addresses
+
+- `/` home page with the Text START button and web box; `/catalog` the catalog; `/benchmark` the live accuracy benchmark
+- `/api/linq` Linq webhook; `/api/brain` web box; `/api/health`; `/api/turns`
 - `/api/mcp` MCP server, read-only (search, read, query, export)
 - `/api/mcp/<CATALOG_WRITE_SECRET>` MCP server with write tools (harvest, profile, write entries, link)
-- `/api/status`, `/api/record?city=&id=` JSON behind the page
-
-Connect in Claude: Settings > Connectors > Add custom connector > paste the address.
-
-## Where facts come from
-
-Every record keeps three sections apart: `fromCity` (what the city published, plus the raw
-platform response), `measured` (computed from the data: row counts, empty columns, date
-range, staleness, duplicates), and `aiInferred` (written by an AI, with confidence and evidence).
+- `/api/status`, `/api/record?city=&id=` JSON behind the catalog page
 
 ## Develop
 
@@ -31,5 +90,6 @@ npm test                                          # offline checks
 E2E_BASE_URL=http://localhost:3000 E2E_WRITE_SECRET=<same> npx vitest run test/e2e.test.ts
 ```
 
-Production uses Postgres from `DATABASE_URL` (or `POSTGRES_URL`, as Vercel's Neon integration sets it).
-Without one, Vercel deployments fall back to a temporary database that resets on cold starts.
+Production uses Postgres from `DATABASE_URL` (or `POSTGRES_URL`, as Vercel's Neon integration sets it). Without one, Vercel deployments fall back to a temporary database that resets on cold starts. Cities are listed in `lib/portals.ts`.
+
+Built from scratch during the sprint, starting Dec 13, 2026.

@@ -1,0 +1,71 @@
+# Changelog
+
+Civic Cataloger, Merry Shipmas 2026 (Linq: One Text Away). Live at https://civic-cataloger.vercel.app, text line (415) 825-1345.
+
+Each version lists what changed, the feedback behind it, and the code. Peer reviews came through the event's tester flow.
+
+## v6, Dec 18: built for checking claims at city hall
+
+Why: our use case is a resident at a council meeting who hears a number and wants to check it from their phone. The page now says that in five seconds.
+
+- Home page rebuilt around "Heard a number at city hall? Check it by text.", with the Text START button first and the privacy line under it ("Free · No app · No account · Phone numbers never stored").
+- Calm, readable design for all ages; the phone preview opens with a real claim check (open pothole reports in San Francisco).
+- New section on tracking potholes, street issues and local hazards; short "How it works" and "Three promises" sections.
+- Catalog page redesigned: big search bar, a city and topic sidebar covering all 34 places, quality notes in plain words.
+- Duplicate menu link removed.
+
+Code: `e3fee53`, `b0231c4`, `13ccfff`, `d88bb56`.
+
+## v5, Dec 18: honest about what it knows, and fast
+
+Why: our own testing found answers that were slow (Palo Alto up to 25 s, 3 of 18 questions failed) and replies where the model could fill a gap from memory. Judges need every reply in under 15 seconds.
+
+- Says upfront that answers come only from Bay Area cities' public data, under the question box, on the benchmark page and in the START greeting.
+- Never makes up a number: every figure must come from a lookup of the city's data. When the data can't answer, it says so in one sentence.
+- When it can't answer, it names who can, such as "For this, try Palo Alto City Clerk: (650) 329-2571." The contact is picked by code from a checked list copied from the cities' own websites (Palo Alto, San Francisco, San Jose, plus 511 for traffic); the AI never writes a phone number.
+- Every answer within 15 seconds. Measured on 18 real questions: before, the slowest took 25 s and 3 failed; after, all 18 right and none over 12 s. Averages and totals are worked out by code, stalled city lookups are resent, and one quick retry covers the model service being overloaded.
+- From Shelled AI: the benchmark scorer reads "down 5.1%" as -5.1, and the Copy button says "Copied" only when the copy worked.
+
+Code: `34909a1`, `da1dd30`, `c00df7a`, `da42e1e`, `4b77613`.
+
+## v4, Dec 18: alerts by text, and a simpler page
+
+Feedback, from peer reviewer @arabella on v2: "too much text."
+
+- Text SUBSCRIBE to get daily 311 updates (potholes, dumping, graffiti, streetlights and more) or Bay Area earthquake and weather warnings for a city, picked from a numbered menu. ALERTS OFF stops them (carriers block UNSUBSCRIBE).
+- Home page rebuilt around texting: a phone preview that rolls through real conversations, and one tap from a preview to a text.
+- From the review: home page simplified, bottom alerts box removed, shorter subtitle, clearer Ask button, simpler examples on phones.
+
+Code: `13db3e0`, `0a13271`, `4c88381`, `41e9b51`, `7e66add`, `0619e4e`.
+
+## v3, Dec 17: clearer headline, real users counted
+
+- Headline changed to "Citywide open data, one text away."
+- Real outside users counted for the event: the event visitor counter on every page, and each texter counted by a keyed hash, never the phone number.
+- Answers say what was counted (the filters, or "all records") so a number can be sanity-checked; San Francisco's pothole label named exactly. This came from team testing: a number with no filters shown could not be checked, and San Francisco files potholes under "Street Defect", not "pothole".
+
+Code: `01994d8`, `b4bfc9a`, `e465bad`, `270939d`.
+
+## v2, Dec 17: the text line, and no more silent wait
+
+Feedback, from peer reviewer @lu403369069lu on v1:
+
+> I asked 'How many street trees does San Francisco have?' and got 144,734 in about 3.5 seconds, with the source named and the query explained. One improvement: the 'Looking up open data...' state sat silent for a while, so add progress steps; also surface the dataset's last-updated date next to the answer.
+
+What we changed:
+
+- Live progress steps while it works ("Searching San Francisco open data for 'street trees'...", "Querying San Francisco records...", "Checking numbers & writing cited answer...").
+- The city's last-updated date beside every answer, from the city's portal, not the model: `Source: San Francisco Street Tree Inventory · Updated Dec 14, 2026 · 3.5 s`.
+- **The text line went live:** text (415) 825-1345 and get the same cited answer by iMessage. START greets with examples, follow-ups remember the city, a typing indicator shows while it looks up, STOP stops replies. Every incoming text is checked to really come from Linq, and a text delivered twice is answered once. Phone numbers are never stored.
+- After team testing: the START greeting goes out at once instead of waiting behind the typing indicator; people texting from an iMessage email address each get their own conversation.
+
+Code: `e5d805f`, `f940d7a`, `e4aeb0c`, `118dfa9`.
+
+## v1, Dec 17: ask a city, get the number
+
+- Ask about any of 34 Bay Area cities, counties and the region on the web page and get the real number with the city's source link.
+- 10,722 datasets from four different city portal systems (Socrata, ArcGIS, CKAN, Junar) under one search and live query.
+- Answers written by an open model on Nebius (DeepSeek V4.1 Flash), chosen by grading models side by side on a 13-question benchmark.
+- The same catalog works as an MCP server inside Claude.
+
+Code: `4751c6c` and earlier (project started Dec 13).
