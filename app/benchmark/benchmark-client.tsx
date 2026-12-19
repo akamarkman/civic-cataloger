@@ -244,21 +244,22 @@ export default function BenchmarkClient({
       {/* ---------- Hero Band ---------- */}
       <section className="acc-hero-band">
         <div className="acc-inner">
-          <h1 className="acc-h1">How accurately does an AI answer real city questions?</h1>
+          <h1 className="acc-h1">Test your own AI assistant on real Bay Area city data</h1>
           <p className="acc-sub">
-            {questions.length || 13} questions checked live against Bay Area cities&apos; own public
-            portals — refreshed every 15 minutes so you can verify every figure at the source.
+            Ask these {questions.length || 13} questions in ChatGPT, Claude, Gemini, or any AI you
+            use &mdash; then paste its answers below to grade them against each city&apos;s live
+            public records (refreshed every 15 minutes).
           </p>
           <p className="acc-honesty">
-            Civic Cataloger answers only from Bay Area cities&apos; public data. If the data
-            isn&apos;t there, it says so instead of guessing.
+            Answer keys come only from Bay Area cities&apos; public data. Civic Cataloger says when
+            the data isn&apos;t there instead of guessing.
           </p>
           <div className="acc-hero-actions">
-            <a href="#leaderboard" className="cc-btn-green">
-              See leaderboard
+            <a href="#questions" className="cc-btn-green">
+              Start testing your AI ({questions.length || 13} questions)
             </a>
-            <a href="#questions" className="cc-btn-outline">
-              Test an assistant ({questions.length || 13} questions)
+            <a href="#leaderboard" className="cc-btn-outline">
+              See community leaderboard
             </a>
           </div>
         </div>
@@ -266,22 +267,265 @@ export default function BenchmarkClient({
 
       {/* ---------- Main Body ---------- */}
       <main className="acc-main">
-        {/* Leaderboard */}
+        {/* How to Test Your AI + Why Test */}
+        <section className="acc-context-grid">
+          <div className="acc-card acc-context-card">
+            <h2 className="acc-h3">How to test your AI</h2>
+            <ol className="acc-steps-list">
+              <li>
+                <span className="acc-step-dot">1</span>
+                <span>
+                  Open your AI (ChatGPT, Claude, Gemini, etc.). Start a{" "}
+                  <strong>new chat for each question</strong> so earlier answers don&apos;t leak in.
+                </span>
+              </li>
+              <li>
+                <span className="acc-step-dot">2</span>
+                <span>Copy a question below and ask your AI exactly as written.</span>
+              </li>
+              <li>
+                <span className="acc-step-dot">3</span>
+                <span>
+                  Paste just your AI&apos;s key number or name below, or tick the box if it said the
+                  data can&apos;t answer.
+                </span>
+              </li>
+              <li>
+                <span className="acc-step-dot">4</span>
+                <span>
+                  Click <strong>Check</strong> to grade against the city&apos;s live portal, or
+                  score your full run at the bottom.
+                </span>
+              </li>
+            </ol>
+          </div>
+
+          <div className="acc-card acc-context-card">
+            <h2 className="acc-h3">Why test your AI on local data?</h2>
+            <p>
+              When the City of San Jos&eacute; tested Claude on its 311 data, the math was rarely the
+              problem. Most wrong answers came from local knowledge the assistant didn&apos;t have:
+              renamed services, partial years, test records, and city-specific definitions.
+            </p>
+            <p>
+              Adding those rules raised accuracy from <strong>89% to 98%</strong>. Civic Cataloger
+              holds that city knowledge for 34 Bay Area places.
+            </p>
+            <p className="acc-context-tip">
+              <strong>Try a before &amp; after:</strong> test your AI once on its own, then again
+              with Civic Cataloger connected (<a href="/catalog">connection steps</a>), and compare
+              both scores on the leaderboard below.
+            </p>
+          </div>
+        </section>
+
+        {/* Questions List */}
+        <section id="questions" className="acc-questions-section">
+          <div className="acc-q-header">
+            <div>
+              <h2 className="acc-h2">{questions.length || 13} Questions to Ask Your AI</h2>
+              <p className="acc-card-sub">
+                {answeredCount} of {questions.length || 13} pasted &middot; saved automatically in
+                this browser
+              </p>
+            </div>
+            <button
+              type="button"
+              className="cc-btn-outline"
+              onClick={() => void copy("all", allQuestions)}
+              disabled={questions.length === 0}
+            >
+              {copied === "all" ? "Copied all questions" : "Copy all questions"}
+            </button>
+          </div>
+
+          <ol className="acc-q-list">
+            {questions.map((q, i) => {
+              const d = draft(q.id);
+              const s = scores[q.id];
+              const canCheck = Boolean(d.answer.trim() || d.cannotAnswer);
+
+              return (
+                <li key={q.id} className="acc-card acc-q-card">
+                  <div className="acc-q-top">
+                    <div className="acc-q-meta">
+                      <span className="acc-q-num">{i + 1}</span>
+                      <span className="acc-q-place">{q.place}</span>
+                      <span className="acc-q-type">{TYPE_LABEL[q.type] ?? q.type}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="acc-copy-btn"
+                      onClick={() => void copy(q.id, q.text)}
+                    >
+                      {copied === q.id ? "Copied" : "Copy question"}
+                    </button>
+                  </div>
+
+                  <div className="acc-q-text">{q.text}</div>
+
+                  <div className="acc-q-controls">
+                    <input
+                      className="cc-input acc-q-input"
+                      value={d.answer}
+                      onChange={(e) => update(q.id, { answer: e.target.value })}
+                      placeholder={
+                        q.answer === "text"
+                          ? "Paste your AI's answer (a name)"
+                          : `Paste your AI's answer${q.unit ? ` (${q.unit})` : ""}`
+                      }
+                      aria-label={`Your AI's answer for question ${i + 1}`}
+                    />
+                    <button
+                      type="button"
+                      className="cc-btn-accent acc-check-btn"
+                      onClick={() => void check(q)}
+                      disabled={checking === q.id || !canCheck}
+                    >
+                      {checking === q.id ? "Checking..." : "Check"}
+                    </button>
+                  </div>
+
+                  <label className="acc-cant-label">
+                    <input
+                      type="checkbox"
+                      checked={d.cannotAnswer}
+                      onChange={(e) => update(q.id, { cannotAnswer: e.target.checked })}
+                    />
+                    <span>My AI said the data can&apos;t answer this</span>
+                  </label>
+
+                  {s && (
+                    <div
+                      className="acc-result"
+                      style={{ borderLeftColor: BAND[s.band].color }}
+                    >
+                      <div className="acc-result-top">
+                        <span
+                          className="acc-band-pill"
+                          style={{ background: BAND[s.band].bg, color: BAND[s.band].color }}
+                        >
+                          {BAND[s.band].label} &middot; {s.accuracy}%
+                        </span>
+                        <span className="acc-key-line">
+                          Answer key:{" "}
+                          <strong>
+                            {String(s.truth.value)}
+                            {q.unit && typeof s.truth.value === "number" ? ` ${q.unit}` : ""}
+                          </strong>
+                          {s.note !== "Matches." && s.note !== "Effectively exact."
+                            ? ` — ${s.note}`
+                            : ""}
+                        </span>
+                      </div>
+                      <p className="acc-result-detail">
+                        <strong>How it was worked out:</strong> {s.truth.method}
+                      </p>
+                      <p className="acc-result-detail">
+                        <strong>What it tests:</strong> {q.why}
+                      </p>
+                      <div className="acc-result-foot">
+                        {s.truth.sources.map((u, n) => (
+                          <a key={u} href={u} target="_blank" rel="noreferrer">
+                            Check it at the source
+                            {s.truth.sources.length > 1 ? ` (${n + 1})` : ""} ↗
+                          </a>
+                        ))}
+                        {s.truth.computedAt && (
+                          <span>Computed {new Date(s.truth.computedAt).toLocaleString()}</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {/* Score & Submit Run */}
+        <section className="acc-card acc-submit-card">
+          <h2 className="acc-h2">Your AI&apos;s score</h2>
+          <div className="acc-score-summary">
+            {summary.checked ? (
+              <div className="acc-score-big">
+                <strong>{summary.mean}%</strong> mean accuracy across all {questions.length}{" "}
+                questions <span>(unanswered count as zero)</span>
+              </div>
+            ) : (
+              <div className="acc-score-none">
+                Check answers one by one above, or submit all your pasted answers at once below.
+              </div>
+            )}
+            <div className="acc-band-totals">
+              {(Object.keys(BAND) as Band[]).map((b) => (
+                <span
+                  key={b}
+                  className="acc-band-chip"
+                  title={BAND[b].meaning}
+                  style={{ background: BAND[b].bg, color: BAND[b].color }}
+                >
+                  {BAND[b].label}: {summary.bands[b]}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="acc-submit-row">
+            <input
+              className="cc-input acc-submit-input"
+              value={assistant}
+              onChange={(e) => setAssistant(e.target.value)}
+              placeholder="Which AI did you test? e.g. ChatGPT, Claude, Gemini"
+              maxLength={80}
+              aria-label="Assistant tested"
+            />
+            <select
+              className="acc-submit-select"
+              value={setup}
+              onChange={(e) => setSetup(e.target.value)}
+              aria-label="Test setup"
+            >
+              {SETUPS.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="cc-btn-green acc-submit-btn"
+              onClick={() => void submit()}
+              disabled={submitting || !assistant.trim() || answeredCount === 0}
+            >
+              {submitting ? "Scoring..." : "Score run & add to leaderboard"}
+            </button>
+          </div>
+
+          {message && <p className="acc-submit-msg">{message}</p>}
+          <p className="acc-submit-note">
+            Only the AI name, setup, and answers are saved. Don&apos;t put personal details in the
+            name.
+          </p>
+        </section>
+
+        {/* Community Leaderboard */}
         <section id="leaderboard" className="acc-card acc-board-card">
           <div className="acc-card-head">
             <div>
-              <h2 className="acc-h2">Live Accuracy Leaderboard</h2>
+              <h2 className="acc-h2">Community Leaderboard</h2>
               <p className="acc-card-sub">
-                Measured against the city portals&apos; own numbers across all {questions.length || 13} questions.
+                How different AI assistants scored when tested against the cities&apos; own live
+                records across all {questions.length || 13} questions.
               </p>
             </div>
             <a href="#questions" className="acc-jump-link">
-              Submit a run ↓
+              Test your AI ↑
             </a>
           </div>
 
           {runs.length === 0 ? (
-            <p className="acc-empty">No runs submitted yet. Try the questions below to be the first.</p>
+            <p className="acc-empty">
+              No runs submitted yet. Test your AI above and add the first score.
+            </p>
           ) : (
             <>
               <div className="acc-table-wrap cc-desktop-only-block">
@@ -359,249 +603,6 @@ export default function BenchmarkClient({
               </ul>
             </>
           )}
-        </section>
-
-        {/* Why This Matters + How to Run It */}
-        <section className="acc-context-grid">
-          <div className="acc-card acc-context-card">
-            <h2 className="acc-h3">Why this matters</h2>
-            <p>
-              When the City of San Jos&eacute; tested Claude on its 311 data, the math was rarely the
-              problem. Most wrong answers came from local knowledge the assistant didn&apos;t have:
-              renamed services, partial years, test records, and city-specific definitions.
-            </p>
-            <p>
-              Adding those rules raised accuracy from <strong>89% to 98%</strong>. Civic Cataloger
-              holds that city knowledge for 34 Bay Area places.
-            </p>
-            <p className="acc-context-tip">
-              <strong>Best test:</strong> run your assistant once on its own, then again with Civic
-              Cataloger connected (<a href="/catalog">connection steps</a>), and compare both on the
-              leaderboard.
-            </p>
-          </div>
-
-          <div className="acc-card acc-context-card">
-            <h2 className="acc-h3">How to run the test</h2>
-            <ol className="acc-steps-list">
-              <li>
-                <span className="acc-step-dot">1</span>
-                <span>
-                  Open your AI assistant. Use a <strong>new chat for each question</strong> so
-                  earlier answers don&apos;t leak into later ones.
-                </span>
-              </li>
-              <li>
-                <span className="acc-step-dot">2</span>
-                <span>Copy each question exactly as written.</span>
-              </li>
-              <li>
-                <span className="acc-step-dot">3</span>
-                <span>
-                  Paste just the key number or name below, or check the box if it said the data
-                  can&apos;t answer.
-                </span>
-              </li>
-              <li>
-                <span className="acc-step-dot">4</span>
-                <span>Check answers one at a time, or score the full run and post it above.</span>
-              </li>
-            </ol>
-          </div>
-        </section>
-
-        {/* Questions List */}
-        <section id="questions" className="acc-questions-section">
-          <div className="acc-q-header">
-            <div>
-              <h2 className="acc-h2">{questions.length || 13} Live City Questions</h2>
-              <p className="acc-card-sub">
-                {answeredCount} of {questions.length || 13} answered &middot; saved automatically in
-                this browser
-              </p>
-            </div>
-            <button
-              type="button"
-              className="cc-btn-outline"
-              onClick={() => void copy("all", allQuestions)}
-              disabled={questions.length === 0}
-            >
-              {copied === "all" ? "Copied all questions" : "Copy all questions"}
-            </button>
-          </div>
-
-          <ol className="acc-q-list">
-            {questions.map((q, i) => {
-              const d = draft(q.id);
-              const s = scores[q.id];
-              const canCheck = Boolean(d.answer.trim() || d.cannotAnswer);
-              const askHref = `/?q=${encodeURIComponent(q.text)}`;
-
-              return (
-                <li key={q.id} className="acc-card acc-q-card">
-                  <div className="acc-q-top">
-                    <div className="acc-q-meta">
-                      <span className="acc-q-num">{i + 1}</span>
-                      <span className="acc-q-place">{q.place}</span>
-                      <span className="acc-q-type">{TYPE_LABEL[q.type] ?? q.type}</span>
-                    </div>
-                    <div className="acc-q-top-actions">
-                      <a href={askHref} className="acc-try-link">
-                        Try here ↗
-                      </a>
-                      <button
-                        type="button"
-                        className="acc-copy-btn"
-                        onClick={() => void copy(q.id, q.text)}
-                      >
-                        {copied === q.id ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="acc-q-text">{q.text}</div>
-
-                  <div className="acc-q-controls">
-                    <input
-                      className="cc-input acc-q-input"
-                      value={d.answer}
-                      onChange={(e) => update(q.id, { answer: e.target.value })}
-                      placeholder={
-                        q.answer === "text"
-                          ? "Assistant's answer (a name)"
-                          : `Assistant's answer${q.unit ? ` (${q.unit})` : ""}`
-                      }
-                      aria-label={`Answer for question ${i + 1}`}
-                    />
-                    <button
-                      type="button"
-                      className="cc-btn-accent acc-check-btn"
-                      onClick={() => void check(q)}
-                      disabled={checking === q.id || !canCheck}
-                    >
-                      {checking === q.id ? "Checking..." : "Check"}
-                    </button>
-                  </div>
-
-                  <label className="acc-cant-label">
-                    <input
-                      type="checkbox"
-                      checked={d.cannotAnswer}
-                      onChange={(e) => update(q.id, { cannotAnswer: e.target.checked })}
-                    />
-                    <span>It said the data can&apos;t answer this</span>
-                  </label>
-
-                  {s && (
-                    <div
-                      className="acc-result"
-                      style={{ borderLeftColor: BAND[s.band].color }}
-                    >
-                      <div className="acc-result-top">
-                        <span
-                          className="acc-band-pill"
-                          style={{ background: BAND[s.band].bg, color: BAND[s.band].color }}
-                        >
-                          {BAND[s.band].label} &middot; {s.accuracy}%
-                        </span>
-                        <span className="acc-key-line">
-                          Answer key:{" "}
-                          <strong>
-                            {String(s.truth.value)}
-                            {q.unit && typeof s.truth.value === "number" ? ` ${q.unit}` : ""}
-                          </strong>
-                          {s.note !== "Matches." && s.note !== "Effectively exact."
-                            ? ` — ${s.note}`
-                            : ""}
-                        </span>
-                      </div>
-                      <p className="acc-result-detail">
-                        <strong>How it was worked out:</strong> {s.truth.method}
-                      </p>
-                      <p className="acc-result-detail">
-                        <strong>What it tests:</strong> {q.why}
-                      </p>
-                      <div className="acc-result-foot">
-                        {s.truth.sources.map((u, n) => (
-                          <a key={u} href={u} target="_blank" rel="noreferrer">
-                            Check it at the source
-                            {s.truth.sources.length > 1 ? ` (${n + 1})` : ""} ↗
-                          </a>
-                        ))}
-                        {s.truth.computedAt && (
-                          <span>Computed {new Date(s.truth.computedAt).toLocaleString()}</span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-
-        {/* Score & Submit Run */}
-        <section className="acc-card acc-submit-card">
-          <h2 className="acc-h2">Your score</h2>
-          <div className="acc-score-summary">
-            {summary.checked ? (
-              <div className="acc-score-big">
-                <strong>{summary.mean}%</strong> mean accuracy across all {questions.length}{" "}
-                questions <span>(unanswered count as zero)</span>
-              </div>
-            ) : (
-              <div className="acc-score-none">
-                Check answers above one by one, or submit all your filled answers at once below.
-              </div>
-            )}
-            <div className="acc-band-totals">
-              {(Object.keys(BAND) as Band[]).map((b) => (
-                <span
-                  key={b}
-                  className="acc-band-chip"
-                  title={BAND[b].meaning}
-                  style={{ background: BAND[b].bg, color: BAND[b].color }}
-                >
-                  {BAND[b].label}: {summary.bands[b]}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="acc-submit-row">
-            <input
-              className="cc-input acc-submit-input"
-              value={assistant}
-              onChange={(e) => setAssistant(e.target.value)}
-              placeholder="Assistant tested, e.g. DeepSeek V4.1 Flash or Claude"
-              maxLength={80}
-              aria-label="Assistant tested"
-            />
-            <select
-              className="acc-submit-select"
-              value={setup}
-              onChange={(e) => setSetup(e.target.value)}
-              aria-label="Test setup"
-            >
-              {SETUPS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="cc-btn-green acc-submit-btn"
-              onClick={() => void submit()}
-              disabled={submitting || !assistant.trim() || answeredCount === 0}
-            >
-              {submitting ? "Scoring..." : "Score run & add to leaderboard"}
-            </button>
-          </div>
-
-          {message && <p className="acc-submit-msg">{message}</p>}
-          <p className="acc-submit-note">
-            Only the assistant name, setup, and answers are saved. Don&apos;t put personal details
-            in the name.
-          </p>
         </section>
 
         <p className="acc-method-note">
