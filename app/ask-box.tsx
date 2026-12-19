@@ -53,10 +53,17 @@ interface CityOption {
   live311: boolean;
 }
 
+interface ContactInfo {
+  name: string;
+  phone: string;
+  url: string;
+}
+
 interface Exchange {
   question: string;
   reply?: string;
   sources?: Source[];
+  contact?: ContactInfo | null;
   error?: string;
   latencyMs?: number | null;
   progress?: string[];
@@ -329,6 +336,7 @@ export default function AskBox({
     const applyDone = (b: {
       reply?: string;
       sources?: Source[];
+      contact?: ContactInfo | null;
       model?: string | null;
       latencyMs?: number | null;
       tokensPerSec?: number | null;
@@ -341,6 +349,7 @@ export default function AskBox({
                 ...x,
                 reply: b.reply,
                 sources: b.sources,
+                contact: b.contact ?? null,
                 latencyMs: b.latencyMs,
                 suggestion: b.suggestion ?? null,
                 selectedTopic: b.suggestion?.topic ?? "city-digest",
@@ -603,7 +612,10 @@ export default function AskBox({
                 )}
 
                 {thread.map((x, i) => {
-                  const { body, link } = x.reply ? splitReply(x.reply) : { body: "", link: null };
+                  const split = x.reply ? splitReply(x.reply) : { body: "", link: null };
+                  const link = split.link;
+                  const contactText = x.contact ? `For this, try ${x.contact.name}: ${x.contact.phone}.` : "";
+                  const body = contactText && split.body.endsWith(`\n${contactText}`) ? split.body.slice(0, -contactText.length - 1) : split.body;
                   const lastSource = x.sources?.[x.sources.length - 1];
                   const sourceTitle = lastSource?.title ?? link;
                   const updatedLabel = formatUpdatedDate(lastSource?.updatedAt);
@@ -615,6 +627,15 @@ export default function AskBox({
                         {x.reply ? (
                           <>
                             <div>{body}</div>
+                            {x.contact && (
+                              <div className="cc-msg-contact">
+                                For this, try{" "}
+                                <a href={x.contact.url} target="_blank" rel="noreferrer">
+                                  {x.contact.name} ↗
+                                </a>
+                                : {x.contact.phone}
+                              </div>
+                            )}
                             {(link || updatedLabel || x.latencyMs) && (
                               <div className="cc-msg-source">
                                 {link && (

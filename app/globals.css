@@ -333,6 +333,11 @@ a {
   margin: 0 0 22px;
 }
 
+.cc-msg-contact {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
 .cc-box-note {
   font-size: 12.5px;
   line-height: 1.45;

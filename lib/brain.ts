@@ -9,6 +9,7 @@ import { z } from "zod";
 import { PLACES } from "./portals";
 import { withTimeout } from "./http";
 import { registerTools } from "./tools";
+import { contactLine, pickContact, placeNamedIn, takeNoDataTag, type Contact } from "./contacts";
 
 type ToolHandler = (args: Record<string, unknown>) => Promise<{ content: { type: string; text: string }[]; isError?: boolean }>;
 interface CollectedTool { description: string; schema: z.ZodType; handler: ToolHandler }
@@ -56,6 +57,8 @@ export interface BrainResult {
   modelMs: number;
   tokensPerSec: number | null;
   toolCalls: { name: string; args: Record<string, unknown>; ok: boolean; ms?: number }[];
+  /** Set when the data could not answer and a checked contact fits: who to ask instead. */
+  contact: Contact | null;
 }
 
 const MAX_MODEL_CALLS = 5;
@@ -75,7 +78,7 @@ ${city ? `The conversation so far is about: ${city}. Use it when the question na
 
 How to work: search_datasets to find the dataset, get_dataset only when you need column names, then query_dataset for the actual number (count_only for counts, group_by for "most common" on Socrata places). Category labels are the city's own words, not the question's (San Francisco 311 files potholes as service_name 'Street Defect' with service_subtype 'pavement_defect', not "pothole"; the same subtype under 'Sidewalk and Curb' is sidewalks; its open/closed field is status_description, not status; 'Street Defects' is the name used before June 2024, and its thousands of cases still marked Open are leftovers, so open potholes are service_name = 'Street Defect' AND service_subtype = 'pavement_defect' AND status_description = 'Open'): before filtering on a category or type field you have not seen values for, group_by that field once to see its real values. If a count comes back 0, read realValues and retry with the right label instead of answering 0. Use as few tool calls as possible. Never guess a number: every number in your reply must come from a tool result in this conversation, read from a dataset lookup. Never estimate, round, or give a figure from memory or general knowledge, even if you think you know it. Finding a dataset is not an answer: only numbers a lookup returned count. If no lookup returned the number asked for, say you can't answer from the city's data; do not offer a guess, a range or a typical value.
 
-How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period, then what was counted: the filters you applied in plain words (for example "all pothole reports, open and closed" or "only open requests"), or "all records" if you applied none, so the reader can sanity-check the number. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found.`;
+How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period, then what was counted: the filters you applied in plain words (for example "all pothole reports, open and closed" or "only open requests"), or "all records" if you applied none, so the reader can sanity-check the number. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found, then end the reply with the tag [[NO_DATA:topic:place]]. topic is the one that fits the question best: police (crime, safety, police services), streets (roads, potholes, sidewalks, street trees, street lights), planning (building, zoning, permits, housing), clerk (city council, mayor and other officials, their pay, meetings, city records), elections (voting, candidates, results), utilities (water, power, sewer, bills), parks (parks, recreation), traffic (freeway or highway traffic, regional roads), general (anything else). place is the place key the question is about, or leave it out. Never write a phone number, web address or department contact yourself: the right contact is added for you from a checked list.`;
 }
 
 interface ChatMessage {
@@ -184,11 +187,22 @@ export function cleanReply(text: string): string {
     .trim();
 }
 
-export function composeReply(answer: string, sources: Source[]): string {
+/**
+ * The reply as sent: the model's text, then (when the data could not answer) the checked
+ * contact line, then the source link. The whole thing stays within MAX_REPLY; only the
+ * model's text is shortened to make room.
+ */
+export function composeReply(answer: string, sources: Source[], contact: string = ""): string {
   const link = sources.length ? sources[sources.length - 1].url : "";
-  const room = MAX_REPLY - (link ? link.length + 9 : 0);
-  const body = answer.length > room ? `${answer.slice(0, room - 1).replace(/\s+\S*$/, "")}...` : answer;
-  return link ? `${body}\nSource: ${link}` : body;
+  const room = MAX_REPLY - (link ? link.length + 9 : 0) - (contact ? contact.length + 1 : 0);
+  const body = answer.length > room ? `${answer.slice(0, room - 3).replace(/\s+\S*$/, "")}...` : answer;
+  const withContact = contact ? `${body}\n${contact}` : body;
+  return link ? `${withContact}\nSource: ${link}` : withContact;
+}
+
+/** The contact for a can't-answer reply: the city the question names, else the tag's, else the one looked up. */
+export function contactFor(question: string, tag: { topic: string | null; place: string | null }, lookedUp: string | null): Contact | null {
+  return pickContact(tag.topic, placeNamedIn(question) ?? tag.place ?? lookedUp);
 }
 
 /**
@@ -276,9 +290,12 @@ export async function answer(
     messages.push(...results);
   }
 
-  const cleaned = cleanReply(finalText) || "Sorry, I could not work that out in time. Try naming the city and the topic, e.g. \"street trees in San Francisco\".";
+  const tag = takeNoDataTag(finalText);
+  const cleaned = cleanReply(tag.text) || "Sorry, I could not work that out in time. Try naming the city and the topic, e.g. \"street trees in San Francisco\".";
+  const contact = tag.noData ? contactFor(message, tag, currentCity) : null;
   return {
-    reply: composeReply(cleaned, sources),
+    reply: composeReply(cleaned, sources, contact ? contactLine(contact) : ""),
+    contact,
     sources,
     city: currentCity,
     model: client.model,
