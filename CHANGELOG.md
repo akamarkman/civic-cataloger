@@ -4,24 +4,26 @@ Civic Cataloger, Merry Shipmas 2026 (Linq: One Text Away). Live at https://civic
 
 Each version lists what changed, the feedback behind it, and the code. Peer reviews came through the event's tester flow.
 
-## v7, Dec 19: cities with no public data get a straight answer
+## v7, Dec 19: live embedded progress feedback, cities with no public data, and plain outage notices
 
-Feedback, from an outside user (not a builder or peer tester): they wanted information about **Concord**.
+Feedback behind this release:
 
-Concord publishes no open data, so there is nothing to look up; 76 of the Bay Area's 101 cities are in the same position, which is why the catalog lists 34 places. Before, the AI said it couldn't look Concord up, with no reason and no one to ask.
+1. **Peer review on v6:** *"Tapped 'Open potholes in SF': got 571 open reports (as of Dec 17) with exact 311 filters (Street Defect/pavementdefect/Open), source link and 6.2s timing—very trustworthy. The alert topic+city picker right after is a smart next step. Improvement: answer took a few seconds with little progress feedback in the embedded view; a streaming/status line ('querying 311…') would reassure first-time users."*
+2. **Outside user (not a builder or peer tester):** wanted information about **Concord**. Concord publishes no open data, so there is nothing to look up; 76 of the Bay Area's 101 cities are in the same position, which is why the catalog lists 34 places. Before, the AI said it couldn't look Concord up, with no reason and no one to ask.
+3. **Live portal outage (Dec 19):** Oakland and San Francisco's open-data portals briefly went down during testing.
 
 What we changed:
 
-- A question naming one of 73 of those cities gets an instant reply, written by code with no AI lookup, on both the text line and the web box:
+- **Immediate progress feedback in embedded views:** flushed the first SSE status line immediately before database initialization (`Querying San Francisco 311 open data…` in ~0.6 s instead of waiting ~3.2 s), added a live spinner, animated progress bar, ticking elapsed timer, and a sticky status strip directly above the input bar so progress stays visible in compact embedded frames.
+- **Label formatting:** kept underscores inside dataset field labels (`pavement_defect` instead of `pavementdefect`) while still stripping markdown.
+- **Instant straight answers for 73 unlisted Bay Area cities:** a question naming one of 73 cities with no public open-data portal gets an instant reply written by code (no AI lookup) on both the text line and the web box:
   > Concord doesn't publish its city data online, so I can't look that up.
   > For this, try Concord City Hall: 925-671-3430.
   > I can answer from Contra Costa County's public data: ask about it by name.
-- Police and crime questions get the city's police non-emergency line when it lists one (Concord: 925-671-3333).
-- Phone numbers for 8 of the largest of these cities (Concord, Daly City, Walnut Creek, Cupertino, Novato, San Mateo, Pleasanton, San Rafael) were copied from each city's own website on Dec 19. The others get no number rather than a guessed one.
-- Alameda, Napa and Sonoma are left out because each shares its name with a county we cover, so those questions go to the county's data.
-- Covered places still get the normal lookup: "Santa Clara County" or "San Mateo County" is not mistaken for the city of the same name, and "East Palo Alto" or "South San Francisco" is not mistaken for Palo Alto or San Francisco.
+- Police and crime questions get the city's police non-emergency line when it lists one (Concord: 925-671-3333). Phone numbers for 8 of the largest of these cities (Concord, Daly City, Walnut Creek, Cupertino, Novato, San Mateo, Pleasanton, San Rafael) were copied from each city's own website on Dec 19; the rest get no number rather than a guessed one. Alameda, Napa and Sonoma are left out because each shares its name with a county we cover, and covered places ("Santa Clara County", "East Palo Alto", "South San Francisco") still get normal lookups.
+- **Plain city-outage replies:** when a city's own data portal is unreachable, replies say plainly that the city's data site is down right now rather than giving a vague failure.
 
-Code: `e67a82a`, with checks in `test/unlisted-cities.test.ts`.
+Code: `45ec035`, `e67a82a`, `62a4268`, with checks in `test/unlisted-cities.test.ts` and `test/label-fields.test.ts`.
 
 ## v6, Dec 18: built for checking claims at city hall
 
