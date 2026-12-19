@@ -918,9 +918,6 @@ export default function AskBox({
               </p>
 
               <p className="cc-web-divider">Or try from the web page</p>
-              <p className="cc-web-subtext">
-                Ask any city or 311 question live here. Daily &amp; weekly 311 alert subscriptions are by text from Messages only.
-              </p>
 
               <section className="cc-index-box" aria-label="Ask from the web page">
                 <form
@@ -956,6 +953,12 @@ export default function AskBox({
                   ))}
                 </div>
               </section>
+              <p className="cc-box-note">
+                Answers come only from Bay Area cities&apos; public data. If the data isn&apos;t there, it says so instead of guessing.
+              </p>
+              <p className="cc-box-note">
+                Daily &amp; weekly 311 alert subscriptions are by text from Messages only.
+              </p>
             </div>
 
             {/* Rolling iPhone Preview (Desktop only) */}

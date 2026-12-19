@@ -95,6 +95,9 @@ export default function BenchmarkPage() {
         {questions.length || 13} questions about real Bay Area open data. Ask them in your own assistant, paste its answers here, and see how close it got.
         The answer key is worked out live, straight from each city&apos;s data, so it is current to the last 15 minutes and you can check every figure yourself.
       </p>
+      <p style={{ color: "#444", maxWidth: 760, fontSize: 14 }}>
+        Civic Cataloger answers only from Bay Area cities&apos; public data. If the data isn&apos;t there, it says so instead of guessing.
+      </p>
 
       <section style={{ ...box, margin: "18px 0" }}>
         <strong>Why this matters.</strong> When the City of San José tested Claude on its 311 data, the math was rarely the problem.
