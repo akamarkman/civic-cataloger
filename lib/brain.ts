@@ -30,7 +30,7 @@ function tools(): Map<string, CollectedTool> {
     registerPrompt() {},
     registerResource() {},
   };
-  registerTools(stub as unknown as Parameters<typeof registerTools>[0], { canWrite: false });
+  registerTools(stub as unknown as Parameters<typeof registerTools>[0], { canWrite: false, liveSearchMs: LIVE_SEARCH_MS });
   collected = found;
   return found;
 }
@@ -62,9 +62,13 @@ export interface BrainResult {
 }
 
 const MAX_MODEL_CALLS = 5;
-// A text can wait up to a minute (the route's maxDuration is 60 s); most answers take 2-5 s,
-// and this only bounds the slow ones, which do better answering late than giving up.
-const DEADLINE_MS = 25000;
+// The event's judges expect a reply within 15 s, so every answer is written by 12.5 s,
+// leaving room for the network and the text line itself.
+const DEADLINE_MS = 12500;
+// How long a search waits for the cities' own search pages; the saved catalog covers the rest.
+const LIVE_SEARCH_MS = 2000;
+// A city lookup still running after this long is sent again, and the first answer wins.
+const HEDGE_AFTER_MS = 3000;
 const MAX_TOOL_RESULT = 6000;
 export const MAX_REPLY = 320;
 
@@ -76,9 +80,9 @@ function systemPrompt(city: string | null): string {
 Places you can look up (pass the key): ${places}.
 ${city ? `The conversation so far is about: ${city}. Use it when the question names no place.` : "If the question names no place and none was discussed, ask which city in one short sentence."}
 
-How to work: search_datasets to find the dataset, get_dataset only when you need column names, then query_dataset for the actual number (count_only for counts, group_by for "most common" on Socrata places). Category labels are the city's own words, not the question's (San Francisco 311 files potholes as service_name 'Street Defect' with service_subtype 'pavement_defect', not "pothole"; the same subtype under 'Sidewalk and Curb' is sidewalks; its open/closed field is status_description, not status; 'Street Defects' is the name used before June 2024, and its thousands of cases still marked Open are leftovers, so open potholes are service_name = 'Street Defect' AND service_subtype = 'pavement_defect' AND status_description = 'Open'): before filtering on a category or type field you have not seen values for, group_by that field once to see its real values. If a count comes back 0, read realValues and retry with the right label instead of answering 0. Use as few tool calls as possible. Never guess a number: every number in your reply must come from a tool result in this conversation, read from a dataset lookup. Never estimate, round, or give a figure from memory or general knowledge, even if you think you know it. Finding a dataset is not an answer: only numbers a lookup returned count. If no lookup returned the number asked for, say you can't answer from the city's data; do not offer a guess, a range or a typical value.
+How to work: search_datasets to find the dataset, get_dataset only when you need column names, then query_dataset for the actual number (count_only for counts, group_by for "most common" on Socrata places). Category labels are the city's own words, not the question's (San Francisco 311 files potholes as service_name 'Street Defect' with service_subtype 'pavement_defect', not "pothole"; the same subtype under 'Sidewalk and Curb' is sidewalks; its open/closed field is status_description, not status; 'Street Defects' is the name used before June 2024, and its thousands of cases still marked Open are leftovers, so open potholes are service_name = 'Street Defect' AND service_subtype = 'pavement_defect' AND status_description = 'Open'): before filtering on a category or type field you have not seen values for, group_by that field once to see its real values, unless the question already uses what reads like the city's own label (a name such as 'Street and Sidewalk Cleaning', not an everyday word like 'pothole'): then filter on it directly with count_only, every period in the same turn. If a count comes back 0, read realValues and retry with the right label instead of answering 0. Use as few tool calls as possible, and when you need several lookups that do not depend on each other (for example two months to compare), ask for them together in one turn. For an average, total, minimum or maximum, use query_dataset with stats_field; never add up or average rows yourself. To count one category the question names (once you know its label), use count_only with that label in the filter, one lookup per period; use group_by only to find the most common value or to see the real labels, and over as short a period as possible, since grouping a large table over months is slow. Never guess a number: every number in your reply must come from a tool result in this conversation, read from a dataset lookup. Never estimate, round, or give a figure from memory or general knowledge, even if you think you know it. Finding a dataset is not an answer: only numbers a lookup returned count. If no lookup returned the number asked for, say you can't answer from the city's data; do not offer a guess, a range or a typical value.
 
-How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period, then what was counted: the filters you applied in plain words (for example "all pothole reports, open and closed" or "only open requests"), or "all records" if you applied none, so the reader can sanity-check the number. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found, then end the reply with the tag [[NO_DATA:topic:place]]. topic is the one that fits the question best: police (crime, safety, police services), streets (roads, potholes, sidewalks, street trees, street lights), planning (building, zoning, permits, housing), clerk (city council, mayor and other officials, their pay, meetings, city records), elections (voting, candidates, results), utilities (water, power, sewer, bills), parks (parks, recreation), traffic (freeway or highway traffic, regional roads), general (anything else). place is the place key the question is about, or leave it out. Never write a phone number, web address or department contact yourself: the right contact is added for you from a checked list.`;
+How to reply: plain text, at most ${MAX_REPLY - 60} characters, the number first, then one short clause saying which dataset and what period, then what was counted: the filters you applied in plain words (for example "all pothole reports, open and closed" or "only open requests"), or "all records" if you applied none, so the reader can sanity-check the number. No links or URLs (they are added for you), no markdown, no lists. If the data cannot answer, say so in one sentence and name the closest dataset you found, then end the reply with the tag [[NO_DATA:topic:place]]. topic is the one that fits the question best: police (crime, safety, police services), streets (roads, potholes, sidewalks, street trees, street lights), planning (building, zoning, permits, housing), clerk (city council, mayor and other officials, their pay, meetings, city records), elections (voting, candidates, results), utilities (water, power, sewer, bills), parks (parks, recreation), traffic (live freeway or highway traffic conditions only), general (anything else). place is the place key the question is about, or leave it out. Never write a phone number, web address or department contact yourself: the right contact is added for you from a checked list.`;
 }
 
 interface ChatMessage {
@@ -107,6 +111,22 @@ export function nebiusClient(modelId?: string): ModelClient {
   return {
     model,
     async complete(messages, withTools, timeoutMs) {
+      const started = Date.now();
+      try {
+        return await once(messages, withTools, timeoutMs);
+      } catch (e) {
+        // The service sometimes answers "worker overloaded" (529) or another 5xx/429 at once;
+        // one quick retry fixes that, but only when it failed fast and time is left.
+        const spent = Date.now() - started;
+        if (!(e instanceof OverloadedError) || spent > 4000 || timeoutMs - spent < 2500) throw e;
+        await new Promise((r) => setTimeout(r, 250));
+        return await once(messages, withTools, timeoutMs - spent - 250);
+      }
+    },
+  };
+
+  async function once(messages: ChatMessage[], withTools: boolean, timeoutMs: number): Promise<Completion> {
+    {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), Math.max(timeoutMs, 1000));
       try {
@@ -122,13 +142,77 @@ export function nebiusClient(modelId?: string): ModelClient {
           }),
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error(`Nebius answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
+        if (!response.ok) {
+          const detail = `Nebius answered ${response.status}: ${(await response.text()).slice(0, 200)}`;
+          throw response.status === 429 || response.status >= 500 ? new OverloadedError(detail) : new Error(detail);
+        }
         return (await response.json()) as Completion;
       } finally {
         clearTimeout(timer);
       }
-    },
-  };
+    }
+  }
+}
+
+class OverloadedError extends Error {}
+
+/** True for the city-server failures worth one more try: timeouts, dropped connections, garbage replies, 5xx. */
+export function isFlaky(text: string): boolean {
+  return /not JSON|Request failed|HTTP 5\d\d|aborted|timed? ?out|took over|No answer within|ECONNRESET|fetch failed/i.test(text);
+}
+
+type ToolResult = Awaited<ReturnType<ToolHandler>>;
+
+/**
+ * Runs a city lookup; if it is still going after `hedgeAfterMs`, or fails in a way a retry can
+ * fix, the same lookup is sent again and whichever good answer comes first is used. City
+ * servers are erratic (the same San Francisco count took 1.6 s once and 18 s the next time).
+ */
+export function hedged(run: () => Promise<ToolResult>, hedgeAfterMs: number, budgetMs: number): Promise<ToolResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let second = false;
+    let failures = 0;
+    let firstFailure: ToolResult | null = null;
+    const finish = (r: ToolResult) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(hedgeTimer);
+        clearTimeout(budgetTimer);
+        resolve(r);
+      }
+    };
+    const start = () => {
+      run().then(
+        (r) => {
+          const flaky = r.isError && isFlaky(r.content.map((c) => c.text).join(" "));
+          if (!flaky) return finish(r);
+          fail(r);
+        },
+        (e) => fail({ content: [{ type: "text", text: `Error: ${(e as Error).message}` }], isError: true }),
+      );
+    };
+    const fail = (r: ToolResult) => {
+      failures++;
+      firstFailure = firstFailure ?? r;
+      if (!second) {
+        launchSecond();
+      } else if (failures >= 2) {
+        finish(firstFailure);
+      }
+    };
+    const launchSecond = () => {
+      if (second || settled) return;
+      second = true;
+      start();
+    };
+    const hedgeTimer = setTimeout(launchSecond, hedgeAfterMs);
+    const budgetTimer = setTimeout(
+      () => finish({ content: [{ type: "text", text: `Error: The city's server took over ${Math.round(budgetMs / 1000)} s to answer this lookup.` }], isError: true }),
+      budgetMs,
+    );
+    start();
+  });
 }
 
 function placeLabel(key: unknown): string {
@@ -264,8 +348,11 @@ export async function answer(
           const parsed = tool.schema.parse(args) as Record<string, unknown>;
           onProgress?.(progressForTool(c.function.name, parsed));
           // A slow city server must not eat the time left to write the answer.
-          const toolBudget = Math.max(DEADLINE_MS - (Date.now() - started) - 4000, 2000);
-          const result = await withTimeout(tool.handler(parsed), toolBudget, `The city's server took over ${Math.round(toolBudget / 1000)} s to answer this lookup.`);
+          const toolBudget = Math.max(DEADLINE_MS - (Date.now() - started) - 2500, 1500);
+          const result =
+            c.function.name === "search_datasets"
+              ? await withTimeout(tool.handler(parsed), toolBudget, `The search took over ${Math.round(toolBudget / 1000)} s.`)
+              : await hedged(() => tool.handler(parsed), HEDGE_AFTER_MS, toolBudget);
           output = result.content.map((x) => x.text).join("\n");
           ok = !result.isError;
           if (ok) {

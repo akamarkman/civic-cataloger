@@ -210,7 +210,65 @@ async function realLabels(
   return Object.keys(out).length ? out : null;
 }
 
-export function registerTools(server: McpServer, options: { canWrite: boolean }) {
+/**
+ * `liveSearchMs` caps how long search_datasets waits for the cities' own search pages; the
+ * saved catalog is searched either way. The text-line brain passes a short cap so one slow
+ * portal cannot use up an answer's time; assistants connected over MCP keep the long one.
+ */
+const STATS_ROWS = 1000;
+
+/** A number from a city's cell: "91", "1,204", " 3.5 " all count; blanks and words do not. */
+export function cellNumber(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/,/g, "").trim();
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}
+
+/** Count, average, min, max and sum of a numeric field over rows, rounded to 2 decimals. */
+export function summarize(values: unknown[]): { count: number; average: number | null; min: number | null; max: number | null; sum: number | null; skipped: number } {
+  const nums = values.map(cellNumber).filter((n): n is number => n !== null);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  if (!nums.length) return { count: 0, average: null, min: null, max: null, sum: null, skipped: values.length };
+  const sum = nums.reduce((a, b) => a + b, 0);
+  return { count: nums.length, average: r2(sum / nums.length), min: Math.min(...nums), max: Math.max(...nums), sum: r2(sum), skipped: values.length - nums.length };
+}
+
+/** Field statistics, worked out by the city's server where it can (Socrata) and here otherwise. */
+async function fieldStats(
+  adapter: ReturnType<typeof adapterFor>,
+  portal: ReturnType<typeof getPortal>,
+  meta: Awaited<ReturnType<typeof completeMeta>>,
+  field: string,
+  filter: string | undefined,
+  layer: number | undefined,
+) {
+  if (portal.platform === "socrata") {
+    const result = await adapter.rows(portal, meta, {
+      limit: 1,
+      filter,
+      fields: [`count(${field}) as count`, `avg(${field}) as average`, `min(${field}) as min`, `max(${field}) as max`, `sum(${field}) as sum`],
+    });
+    const row = result.rows[0] ?? {};
+    const num = (k: string) => cellNumber(row[k]);
+    const avg = num("average");
+    return { count: num("count") ?? 0, average: avg === null ? null : Math.round(avg * 100) / 100, min: num("min"), max: num("max"), sum: num("sum"), requestUrl: result.requestUrl, rowsRead: "all (worked out by the city's server)" };
+  }
+  const result = await adapter.rows(portal, meta, { limit: STATS_ROWS, offset: 0, filter, layer });
+  const key = Object.keys(result.rows[0] ?? {}).find((k) => k.toLowerCase() === field.toLowerCase()) ?? field;
+  const stats = summarize(result.rows.map((r) => (r as Record<string, unknown>)[key]));
+  return {
+    ...stats,
+    requestUrl: result.requestUrl,
+    rowsRead: result.rows.length,
+    ...(result.rows.length >= STATS_ROWS ? { warning: `Only the first ${STATS_ROWS} matching rows were read; narrow the filter for an exact figure.` } : {}),
+    ...(result.rows.length && !(key in (result.rows[0] as object)) ? { warning: `No field named ${field}; fields are: ${Object.keys(result.rows[0] as object).join(", ")}` } : {}),
+  };
+}
+
+export function registerTools(server: McpServer, options: { canWrite: boolean; liveSearchMs?: number }) {
+  const liveSearchMs = options.liveSearchMs ?? 12000;
   server.registerTool(
     "list_portals",
     {
@@ -271,9 +329,9 @@ export function registerTools(server: McpServer, options: { canWrite: boolean })
       try {
         const portals = only ? sourcesFor(only) : PORTALS;
         const sources = portals.map((p) => p.city);
-        // Across every place, take a few live results from each portal and give slow ones 12 seconds.
+        // Across every place, take a few live results from each portal and give slow ones liveSearchMs.
         const perPortal = only ? limit : Math.min(limit, 3);
-        const live = await Promise.allSettled(portals.map((p) => withTimeout(adapterFor(p.platform).search(p, query, perPortal), 12000)));
+        const live = await Promise.allSettled(portals.map((p) => withTimeout(adapterFor(p.platform).search(p, query, perPortal), liveSearchMs)));
         const errors = live.flatMap((r, i) => (r.status === "rejected" ? [{ city: portals[i].city, error: (r.reason as Error).message }] : []));
         const liveMatches = live.flatMap((r) =>
           r.status === "fulfilled"
@@ -395,6 +453,10 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
         offset: z.number().int().min(0).default(0).describe("Rows to skip, for reading past the first 1000: offset 1000 with limit 1000 gives rows 1001-2000."),
         layer: z.number().int().optional().describe("ArcGIS only: layer number when a service has several."),
         count_only: z.boolean().default(false).describe("Return only the number of matching rows."),
+        stats_field: z
+          .string()
+          .optional()
+          .describe("For an average, total, minimum or maximum: the numeric field to summarize over the matching rows. Returns count, average, min, max and sum worked out by the server, so you never add up rows yourself."),
         group_by: z
           .string()
           .optional()
@@ -402,7 +464,7 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ city: c, id, filter, fields, order, limit, offset, layer, count_only, group_by }) => {
+    async ({ city: c, id, filter, fields, order, limit, offset, layer, count_only, group_by, stats_field }) => {
       let fieldNames: string[] = [];
       try {
         const source = await resolveSource(c, id);
@@ -410,6 +472,10 @@ Use get_dataset first to learn field names. Returns the exact request URL so ans
         const meta = await completeMeta(source, id);
         fieldNames = meta.columns.map((col) => col.field);
         const adapter = adapterFor(portal.platform);
+        if (stats_field) {
+          const stats = await fieldStats(adapter, portal, meta, stats_field, filter, layer);
+          return text({ title: meta.title, sourceUrl: meta.sourceUrl, dataUpdatedAt: meta.dataUpdatedAt ?? null, filter: filter ?? null, field: stats_field, ...stats });
+        }
         if (count_only) {
           const count = await adapter.count(portal, meta, filter);
           const labels = count === 0 ? await realLabels(adapter, portal, meta, filter) : null;
