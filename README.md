@@ -83,6 +83,18 @@ Real texters are counted with the event's own counter: each sender is sent as a 
 - **Code attaches the facts the AI must not invent:** source links, last-updated dates and contact phone numbers come from the data and a checked list, not from the model.
 - **Where facts come from.** Every catalog record keeps three sections apart: `fromCity` (what the city published, plus the raw platform response), `measured` (computed from the data: row counts, empty columns, date range, staleness, duplicates) and `aiInferred` (written by an AI, with confidence and evidence). Exports to Markdown, DCAT-US and MARC21 (MARCXML).
 
+### How the catalog grows each night
+
+Each night at 2 am Pacific, an AI agent describes the next batch of datasets (up to 8) that have no guide yet, and saves them to the live catalog through the write tools of the MCP server.
+
+1. **Pick.** A ranking chooses the datasets. Datasets flagged as stale, empty, broken, undocumented or likely duplicates are left out. Tables that answer live queries come first (Socrata, then CKAN, then ArcGIS map layers, then Junar). Cities with many clean datasets come before cities with few. Within a city, the datasets people view and download most come first, plus a bonus for anything updated in the last 90 days. No city gets more than 4 of the 8 places in a night.
+2. **Study.** For each dataset the agent measures the data (row count, date range, empty columns, example values), reads the city's own description, and runs a few live queries: totals per year, the largest categories, and anything that looks wrong.
+3. **Write.** The guide gives what one row means, the date range, headline numbers, a definition for each column, and the traps that would give a wrong answer (rows that repeat, data that stopped updating, codes that need translating). Every number in a guide comes from a query run that night, never from memory or from the city's own text. A claim that wasn't checked gets a lower confidence. The agent's notes and query results are kept for each run.
+4. **Link.** Each new guide is linked to related datasets: a companion table in the same city (joined on a shared field such as a case number or street id), or the same kind of data in another city to compare.
+5. **Record.** Datasets that can't be described (no rows, a dead link, timeouts) are recorded with the reason. A dataset that fails twice is never picked again.
+
+Example: on Dec 19 it described Sonoma County defaulted property taxes and construction permits, Berkeley business licenses, Santa Clara County coroner deaths, and San Francisco campaign finance and street lists. It found that Sonoma's "past 48 months" permit data actually stops at May 30, 2025, and said so in the guide. It skipped two Sheriff's Office datasets that are empty because the county moved the data to its own website. The catalog now describes 35 of 10,722 datasets.
+
 ### Addresses
 
 - `/` home page with the Text START button and web box; `/catalog` the catalog; `/benchmark` the live accuracy benchmark
