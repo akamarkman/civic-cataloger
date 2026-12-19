@@ -287,10 +287,17 @@ export function band(accuracy: number): Band {
 
 /** The first number in an answer: "about 1,253 sections" -> 1253, "-12.5%" -> -12.5. */
 export function parseNumber(answer: string): number | null {
-  const m = /-?\d[\d,]*(?:\.\d+)?|-?\.\d+/.exec(answer.replace(/(\d)\s(?=\d{3}\b)/g, "$1"));
+  const normalized = answer.replace(/(\d)\s(?=\d{3}\b)/g, "$1");
+  const m = /-?\d[\d,]*(?:\.\d+)?|-?\.\d+/.exec(normalized);
   if (!m) return null;
-  const n = Number(m[0].replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
+  const raw = m[0].replace(/,/g, "");
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  if (raw.startsWith("-")) return n;
+  // "down 5.1%" means -5.1: a direction word right before the number sets its sign.
+  const before = normalized.slice(Math.max(0, m.index - 24), m.index).toLowerCase();
+  if (/\b(?:down|fell|dropped|declined|decreased?|decreasing)(?:\s+by)?\s*$/.test(before)) return -n;
+  return n;
 }
 
 export function scoreAnswer(q: Pick<Question, "id" | "answer">, truth: Truth, answered: string, cannotAnswer: boolean): Score {

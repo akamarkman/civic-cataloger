@@ -8,6 +8,10 @@ test("numbers are read out of a written answer", () => {
   expect(parseNumber("It fell by -12.5% month over month")).toBe(-12.5);
   expect(parseNumber("144 725 trees")).toBe(144725);
   expect(parseNumber("none")).toBeNull();
+  expect(parseNumber("down 5.1% month over month")).toBe(-5.1);
+  expect(parseNumber("It decreased by 5.1%")).toBe(-5.1);
+  expect(parseNumber("rose 5.1% month over month")).toBe(5.1);
+  expect(parseNumber("up 5.1%")).toBe(5.1);
 });
 
 test("accuracy and bands follow the San Jose 311 study", () => {

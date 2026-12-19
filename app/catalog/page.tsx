@@ -240,7 +240,7 @@ function Connect() {
       </p>
       <p style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <code style={{ ...code, fontSize: 15 }}>{address}</code>
-        <button onClick={() => { navigator.clipboard.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+        <button onClick={async () => { try { await navigator.clipboard.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked: leave the address to copy by hand */ } }}
           style={{ padding: "3px 10px", border: "1px solid #333", background: "transparent", cursor: "pointer", fontFamily: "inherit" }}>
           {copied ? "Copied" : "Copy"}
         </button>
