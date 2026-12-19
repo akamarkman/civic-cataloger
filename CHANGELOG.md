@@ -4,9 +4,24 @@ Civic Cataloger, Merry Shipmas 2026 (Linq: One Text Away). Live at https://civic
 
 Each version lists what changed, the feedback behind it, and the code. Peer reviews came through the event's tester flow.
 
-## Feedback from real users
+## v7, Dec 19: cities with no public data get a straight answer
 
-An outside user (not a builder or peer tester) asked about **Concord**. Concord publishes no open data portal, so there is nothing to look up; about 80 Bay Area cities are in the same position, which is why the catalog lists 34 places, not every city. The reply says plainly that Concord can't be looked up, and it doesn't make up an answer. When county data exists, the reply points there instead, for example Contra Costa County's pothole layer for county roads, or nearby covered cities. Checked live on Dec 19.
+Feedback, from an outside user (not a builder or peer tester): they wanted information about **Concord**.
+
+Concord publishes no open data, so there is nothing to look up; 76 of the Bay Area's 101 cities are in the same position, which is why the catalog lists 34 places. Before, the AI said it couldn't look Concord up, with no reason and no one to ask.
+
+What we changed:
+
+- A question naming one of 73 of those cities gets an instant reply, written by code with no AI lookup, on both the text line and the web box:
+  > Concord doesn't publish its city data online, so I can't look that up.
+  > For this, try Concord City Hall: 925-671-3430.
+  > I can answer from Contra Costa County's public data: ask about it by name.
+- Police and crime questions get the city's police non-emergency line when it lists one (Concord: 925-671-3333).
+- Phone numbers for 8 of the largest of these cities (Concord, Daly City, Walnut Creek, Cupertino, Novato, San Mateo, Pleasanton, San Rafael) were copied from each city's own website on Dec 19. The others get no number rather than a guessed one.
+- Alameda, Napa and Sonoma are left out because each shares its name with a county we cover, so those questions go to the county's data.
+- Covered places still get the normal lookup: "Santa Clara County" or "San Mateo County" is not mistaken for the city of the same name, and "East Palo Alto" or "South San Francisco" is not mistaken for Palo Alto or San Francisco.
+
+Code: `e67a82a`, with checks in `test/unlisted-cities.test.ts`.
 
 ## v6, Dec 18: built for checking claims at city hall
 

@@ -52,7 +52,7 @@ It covers **34 Bay Area cities, counties and the region, and 10,722 public datas
 
 ## Versions and the feedback behind them
 
-Six versions shipped during the week; the full list is in [CHANGELOG.md](CHANGELOG.md). Short form:
+Seven versions shipped during the week; the full list is in [CHANGELOG.md](CHANGELOG.md). Short form:
 
 | Version | What changed | Why |
 |---|---|---|
@@ -62,6 +62,7 @@ Six versions shipped during the week; the full list is in [CHANGELOG.md](CHANGEL
 | v4 (Dec 18) | Text SUBSCRIBE for 311 and hazard alerts; home page rebuilt around texting and then simplified | Peer review by @arabella: "too much text" |
 | v5 (Dec 18) | Says upfront it answers only from city data; never invents a number; names the right city contact when it can't answer; every answer under 15 s (slowest was 25 s, 3 of 18 failed; now none over 12 s) | Our own testing: some answers were slow (Palo Alto up to 25 s) and the model could fill gaps from memory |
 | v6 (Dec 18) | Home page rebuilt around "Heard a number at city hall? Check it by text." for all ages; catalog page redesigned | Our use case: checking claims at council meetings |
+| v7 (Dec 19) | A question about one of the 73 Bay Area cities that publish no open data gets an instant reply: why it can't be looked up, the city's own phone line (checked on its website), and the county data we do cover | An outside user asked about Concord |
 
 ## Real users
 
@@ -71,7 +72,7 @@ Real texters are counted with the event's own counter: each sender is sent as a 
 
 | Who | What they said | What we did |
 |---|---|---|
-| Outside user (not a builder or peer tester) | Wanted information about **Concord**. | Concord publishes no open data portal, so there is nothing to look up; about 80 Bay Area cities are in the same position. The reply says plainly that Concord can't be looked up, and it doesn't guess. When county data exists, the reply points there instead: for example, Contra Costa County's pothole layer for county roads, or nearby covered cities such as Richmond and Berkeley. Checked live on Dec 19. |
+| Outside user (not a builder or peer tester) | Wanted information about **Concord**. | Concord publishes no open data, so there is nothing to look up; 76 Bay Area cities are in the same position. Before, the AI said it couldn't look Concord up, without saying why or who to ask. v7: a question naming one of 73 of these cities (all but Alameda, Napa and Sonoma, which share a name with a county we cover) gets an instant reply, written by code, not the AI: "Concord doesn't publish its city data online, so I can't look that up. For this, try Concord City Hall: 925-671-3430. I can answer from Contra Costa County's public data: ask about it by name." Police questions get the police non-emergency line. Phone numbers for 8 of the largest of these cities were copied from their own websites; the rest get no number rather than a guessed one. |
 | Peer reviewer @lu403369069lu | "The 'Looking up' state sat silent ... add progress steps; also surface the dataset's last-updated date." | v2: live progress steps, and the city's last-updated date beside every answer. |
 | Peer reviewer @plucky-koala | Wanted "a one-line note on what a count includes (e.g. open vs. all reports)"; also saw a blank preview inside the event site. | v3: every answer now says what it counted ("574 open pothole reports ... status Open", "all records counted"). We tested the blank preview at every embedding setting and could not reproduce it; the page blocks no embedding. |
 | Peer reviewer @arabella | "Too much text." | v4: simpler home page, shorter subtitle, clearer Ask button, simpler examples on phones. |
