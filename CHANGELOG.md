@@ -4,6 +4,10 @@ Civic Cataloger, Merry Shipmas 2026 (Linq: One Text Away). Live at https://civic
 
 Each version lists what changed, the feedback behind it, and the code. Peer reviews came through the event's tester flow.
 
+## Feedback from real users
+
+An outside user (not a builder or peer tester) asked about **Concord**. Concord publishes no open data portal, so there is nothing to look up; about 80 Bay Area cities are in the same position, which is why the catalog lists 34 places, not every city. The reply says plainly that Concord can't be looked up, and it doesn't make up an answer. When county data exists, the reply points there instead, for example Contra Costa County's pothole layer for county roads, or nearby covered cities. Checked live on Dec 19.
+
 ## v6, Dec 18: built for checking claims at city hall
 
 Why: our use case is a resident at a council meeting who hears a number and wants to check it from their phone. The page now says that in five seconds.

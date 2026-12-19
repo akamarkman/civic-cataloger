@@ -67,6 +67,14 @@ Six versions shipped during the week; the full list is in [CHANGELOG.md](CHANGEL
 
 Real texters are counted with the event's own counter: each sender is sent as a keyed hash, never the phone number, and the event `/u.js` tag counts web visitors. The first outside texter was counted on Dec 18. The last five conversations (numbers and emails blanked) are always public at [/api/turns](https://civic-cataloger.vercel.app/api/turns).
 
+### What real users told us
+
+| Who | What they said | What we did |
+|---|---|---|
+| Outside user (not a builder or peer tester) | Wanted information about **Concord**. | Concord publishes no open data portal, so there is nothing to look up; about 80 Bay Area cities are in the same position. The reply says plainly that Concord can't be looked up, and it doesn't guess. When county data exists, the reply points there instead: for example, Contra Costa County's pothole layer for county roads, or nearby covered cities such as Richmond and Berkeley. Checked live on Dec 19. |
+| Peer reviewer @lu403369069lu | "The 'Looking up' state sat silent ... add progress steps; also surface the dataset's last-updated date." | v2: live progress steps, and the city's last-updated date beside every answer. |
+| Peer reviewer @arabella | "Too much text." | v4: simpler home page, shorter subtitle, clearer Ask button, simpler examples on phones. |
+
 ## How it works
 
 - **One brain, two doors.** The text line (`/api/linq`) and the web box (`/api/brain`) call the same `replyTo()`, so every fix ships to both.
