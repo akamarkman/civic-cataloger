@@ -54,6 +54,8 @@ What we changed:
 - Headline changed to "Citywide open data, one text away."
 - Real outside users counted for the event: the event visitor counter on every page, and each texter counted by a keyed hash, never the phone number.
 
+Note: the v3 release note on the event site credits @lu403369069lu, whose v2 review is covered above. The event form can't be edited after shipping, so the @plucky-koala credit for v3 is recorded here.
+
 Code: `e465bad`, `4c4abb6`, `270939d`, `01994d8`, `b4bfc9a`.
 
 ## v2, Dec 17: the text line, and no more silent wait
