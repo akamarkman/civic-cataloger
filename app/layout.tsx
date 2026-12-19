@@ -13,6 +13,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         {/* Counts real visitors for the Merry Shipmas event (one anonymous id per browser). */}
         <script defer src="https://app.merryshipmas.com/u.js" data-project="civic-cataloger"></script>
+        <script defer src="https://cloud.umami.is/script.js" data-website-id="5a9418af-789e-45cb-959e-a47498d5bd80"></script>
       </body>
     </html>
   );
