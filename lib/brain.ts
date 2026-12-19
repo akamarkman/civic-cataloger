@@ -7,6 +7,8 @@
  */
 import { z } from "zod";
 import { PLACES } from "./portals";
+import type { Portal } from "./types";
+import { downSources, outageReply } from "./outage";
 import { withTimeout } from "./http";
 import { registerTools } from "./tools";
 import { contactLine, pickContact, placeNamedIn, takeNoDataTag, type Contact } from "./contacts";
@@ -59,6 +61,8 @@ export interface BrainResult {
   toolCalls: { name: string; args: Record<string, unknown>; ok: boolean; ms?: number }[];
   /** Set when the data could not answer and a checked contact fits: who to ask instead. */
   contact: Contact | null;
+  /** Set when the city's data site was down and the reply says so instead of answering. */
+  outage?: boolean;
 }
 
 const MAX_MODEL_CALLS = 5;
@@ -314,6 +318,8 @@ export async function answer(
   let modelMs = 0;
   let outputTokens = 0;
   let finalText = "";
+  const down: Portal[] = [];
+  let gotData = false;
 
   for (let call = 0; call < MAX_MODEL_CALLS; call++) {
     const left = DEADLINE_MS - (Date.now() - started);
@@ -371,6 +377,8 @@ export async function answer(
         } catch (e) {
           output = `Error: ${(e as Error).message}`;
         }
+        down.push(...downSources(c.function.name, args, output, ok));
+        if (ok && c.function.name === "query_dataset") gotData = true;
         toolCalls.push({ name: c.function.name, args, ok, ms: Date.now() - toolStarted });
         return { role: "tool" as const, tool_call_id: c.id, content: clip(output, MAX_TOOL_RESULT) };
       }),
@@ -378,6 +386,21 @@ export async function answer(
     messages.push(...results);
   }
 
+  // The city's site was down and no numbers came back: say so plainly instead of the model's guess.
+  if (down.length && !gotData) {
+    return {
+      reply: outageReply(down),
+      contact: null,
+      sources: [],
+      city: currentCity,
+      model: client.model,
+      latencyMs: Date.now() - started,
+      modelMs,
+      tokensPerSec: modelMs > 0 && outputTokens > 0 ? Math.round((outputTokens / modelMs) * 1000) : null,
+      toolCalls,
+      outage: true,
+    };
+  }
   const tag = takeNoDataTag(finalText);
   const cleaned = cleanReply(tag.text) || "Sorry, I could not work that out in time. Try naming the city and the topic, e.g. \"street trees in San Francisco\".";
   const contact = tag.noData ? contactFor(message, tag, currentCity) : null;
