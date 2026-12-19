@@ -107,7 +107,7 @@ interface ExampleShowcaseItem {
 const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
   {
     pill: "Open potholes in SF",
-    question: "How many open pothole reports does SF have?",
+    question: "Heard SF has 2,000 open potholes — what's the real number?",
     answer: "574 open pothole reports in San Francisco (Street Defect: pavement defect, status Open).",
     shortAnswer: "574 open",
     sourceLabel: "data.sfgov.org",
@@ -116,7 +116,7 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
   {
     question: "SUBSCRIBE SF potholes weekly",
     answer: "Subscribed (weekly) to San Francisco — Potholes & road damage. Latest 7 days: 197 cases. Reply ALERTS OFF anytime.",
-    shortAnswer: "Weekly 311 alert (197 / 7d)",
+    shortAnswer: "Weekly 311 digest",
     sourceLabel: "data.sfgov.org",
     sourceUrl: "https://data.sfgov.org/d/vw6y-z8j6",
     smsCommand: "SUBSCRIBE SF potholes weekly",
@@ -140,14 +140,18 @@ const EXAMPLE_SHOWCASE: ExampleShowcaseItem[] = [
   {
     question: "SUBSCRIBE earthquakes daily",
     answer: "Subscribed (daily) to Bay Area earthquakes (USGS). Latest 24h: 20 earthquakes (M1.5+). Reply ALERTS OFF anytime.",
-    shortAnswer: "Daily USGS alert",
+    shortAnswer: "Live USGS feed",
     sourceLabel: "earthquake.usgs.gov",
     sourceUrl: "https://earthquake.usgs.gov/",
     smsCommand: "SUBSCRIBE earthquakes daily",
   },
 ];
 
-const HERO_PILLS = EXAMPLE_SHOWCASE.filter((ex) => Boolean(ex.pill));
+const HERO_PILLS = [
+  { label: "Open potholes in SF", query: "How many open pothole reports does SF have?" },
+  { label: "SF street trees", query: "How many street trees does San Francisco have?" },
+  { label: "San Jose poor streets", query: "How many street segments in San Jose are rated Poor?" },
+];
 
 const FOLLOW_UP_PILLS = [
   { label: "Open potholes in SF", query: "How many open pothole reports does SF have?" },
@@ -202,31 +206,211 @@ function resetConversationId(): string {
   return id;
 }
 
-function CardBoxLogo({ size = 38 }: { size?: number }) {
+function BayAreaLogo({ size = 38 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      {/* Back wooden rim */}
-      <path d="M8 15L12 7H36L40 15H8Z" fill="#7D4F28" stroke="#5A3618" strokeWidth="1.4" />
-      {/* Cream index cards sticking up */}
-      <rect x="13" y="9" width="22" height="10" rx="1" fill="#FBF6E8" stroke="#C8B99B" strokeWidth="1" />
-      <rect x="11.5" y="12" width="25" height="9" rx="1" fill="#F5ECD7" stroke="#C4B392" strokeWidth="1" />
-      <line x1="14" y1="15" x2="34" y2="15" stroke="#D79A92" strokeWidth="0.9" />
-      <rect x="10" y="15" width="28" height="8" rx="1" fill="#FFFDF7" stroke="#C2B18E" strokeWidth="1" />
-      {/* Wooden box front */}
-      <rect x="6" y="19" width="36" height="22" rx="2.5" fill="url(#woodFront)" stroke="#68411E" strokeWidth="1.5" />
-      <rect x="7.5" y="20.5" width="33" height="19" rx="1.5" stroke="#C89B67" strokeOpacity="0.45" strokeWidth="1" />
-      {/* Brass label frame */}
-      <rect x="15.5" y="24" width="17" height="9.5" rx="1.2" fill="#F5ECD7" stroke="#CFA55B" strokeWidth="2.2" />
-      <line x1="18.5" y1="28.7" x2="29.5" y2="28.7" stroke="#8C7B60" strokeWidth="1.2" />
-      {/* Brass half-moon pull */}
-      <path d="M20 34.2C20 36.8 28 36.8 28 34.2" stroke="#D4AF66" strokeWidth="2.1" strokeLinecap="round" />
       <defs>
-        <linearGradient id="woodFront" x1="24" y1="19" x2="24" y2="41" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#BA8856" />
-          <stop offset="0.55" stopColor="#996739" />
-          <stop offset="1" stopColor="#7C4E26" />
-        </linearGradient>
+        <clipPath id="bayLogoClip">
+          <circle cx="24" cy="24" r="21" />
+        </clipPath>
       </defs>
+      <circle cx="24" cy="24" r="21.5" fill="#F9EFE0" stroke="#1B6B54" strokeWidth="1.6" />
+      <g clipPath="url(#bayLogoClip)">
+        {/* Sunlit sky & soft sun rays */}
+        <circle cx="24" cy="23" r="10" fill="#F3D8A8" />
+        <g stroke="#E3BC82" strokeWidth="1.2" strokeLinecap="round" opacity="0.65">
+          <line x1="24" y1="6" x2="24" y2="10" />
+          <line x1="15" y1="9" x2="17" y2="12" />
+          <line x1="33" y1="9" x2="31" y2="12" />
+          <line x1="9" y1="15" x2="12" y2="17" />
+          <line x1="39" y1="15" x2="36" y2="17" />
+        </g>
+        {/* Soft distant hills */}
+        <path d="M2 31 Q13 24 24 28 T46 29 L46 46 L2 46 Z" fill="#89AE9F" />
+        {/* Stylized Golden Gate Bridge */}
+        <g stroke="#B86B43" strokeWidth="1.6" strokeLinecap="round" fill="none">
+          <line x1="15" y1="15" x2="15" y2="33" />
+          <line x1="33" y1="15" x2="33" y2="33" />
+          <line x1="13.5" y1="19" x2="16.5" y2="19" strokeWidth="1.2" />
+          <line x1="31.5" y1="19" x2="34.5" y2="19" strokeWidth="1.2" />
+          <line x1="13.5" y1="24" x2="16.5" y2="24" strokeWidth="1.2" />
+          <line x1="31.5" y1="24" x2="34.5" y2="24" strokeWidth="1.2" />
+          <path d="M2 27 Q8.5 27 15 16 Q24 29 33 16 Q39.5 27 46 27" strokeWidth="1.4" />
+          <line x1="2" y1="28.5" x2="46" y2="28.5" strokeWidth="1.8" />
+        </g>
+        {/* Bay water */}
+        <rect x="2" y="32" width="44" height="14" fill="#1B6B54" />
+        <path d="M8 36 Q14 34.5 20 36 T32 36 T42 36" stroke="#D5EAE2" strokeWidth="1.2" strokeLinecap="round" opacity="0.7" />
+        <path d="M12 40 Q18 38.8 24 40 T36 40" stroke="#D5EAE2" strokeWidth="1.1" strokeLinecap="round" opacity="0.55" />
+      </g>
+    </svg>
+  );
+}
+
+function BayAreaBackdrop() {
+  return (
+    <div className="cc-bay-backdrop" aria-hidden="true">
+      <svg
+        viewBox="0 0 1440 340"
+        preserveAspectRatio="xMidYMax slice"
+        className="cc-bay-svg"
+        fill="none"
+      >
+        {/* Distant mist hills */}
+        <path
+          d="M0 190 Q170 120 360 175 T760 185 T1140 160 Q1300 142 1440 172 L1440 340 L0 340 Z"
+          fill="#DDE8EA"
+          opacity="0.72"
+        />
+        <path
+          d="M0 222 Q240 170 490 215 T1010 218 Q1230 195 1440 215 L1440 340 L0 340 Z"
+          fill="#CFE0E4"
+          opacity="0.78"
+        />
+
+        {/* Soft muted Golden Gate Bridge silhouette near center-right */}
+        <g stroke="#C69577" fill="none" opacity="0.55">
+          {/* Main cables */}
+          <path d="M510 210 Q605 205 660 95 Q765 210 870 95 Q925 205 1020 210" strokeWidth="3" />
+          {/* Road deck */}
+          <line x1="485" y1="212" x2="1045" y2="212" strokeWidth="4.5" />
+          {/* Left tower */}
+          <line x1="654" y1="92" x2="654" y2="246" strokeWidth="5" />
+          <line x1="666" y1="92" x2="666" y2="246" strokeWidth="5" />
+          <line x1="654" y1="120" x2="666" y2="120" strokeWidth="3.5" />
+          <line x1="654" y1="152" x2="666" y2="152" strokeWidth="3.5" />
+          <line x1="654" y1="184" x2="666" y2="184" strokeWidth="3.5" />
+          {/* Right tower */}
+          <line x1="864" y1="92" x2="864" y2="246" strokeWidth="5" />
+          <line x1="876" y1="92" x2="876" y2="246" strokeWidth="5" />
+          <line x1="864" y1="120" x2="876" y2="120" strokeWidth="3.5" />
+          <line x1="864" y1="152" x2="876" y2="152" strokeWidth="3.5" />
+          <line x1="864" y1="184" x2="876" y2="184" strokeWidth="3.5" />
+          {/* Subtle suspender wires */}
+          <g strokeWidth="1.2" opacity="0.65">
+            <line x1="690" y1="142" x2="690" y2="212" />
+            <line x1="715" y1="166" x2="715" y2="212" />
+            <line x1="740" y1="182" x2="740" y2="212" />
+            <line x1="765" y1="190" x2="765" y2="212" />
+            <line x1="790" y1="182" x2="790" y2="212" />
+            <line x1="815" y1="166" x2="815" y2="212" />
+            <line x1="840" y1="142" x2="840" y2="212" />
+          </g>
+        </g>
+
+        {/* Subtle SF skyline silhouettes on far right */}
+        <g fill="#D1DEE2" opacity="0.85">
+          {/* Transamerica-style spire */}
+          <polygon points="1220,210 1236,92 1252,210" />
+          <rect x="1182" y="148" width="28" height="70" rx="2" />
+          <rect x="1264" y="138" width="32" height="80" rx="2" />
+          <rect x="1308" y="160" width="26" height="58" rx="2" />
+        </g>
+
+        {/* Bay water curve */}
+        <path
+          d="M0 245 Q360 232 720 250 T1440 242 L1440 340 L0 340 Z"
+          fill="#DAE8EC"
+        />
+
+        {/* Warm sunlit sand shoreline sweeping from right to bottom */}
+        <path
+          d="M420 340 Q620 278 860 272 Q1120 264 1440 226 L1440 340 Z"
+          fill="#EFE5D4"
+        />
+        <path
+          d="M0 318 Q280 296 540 320 T1060 315 Q1270 302 1440 312 L1440 340 L0 340 Z"
+          fill="#EAE0CE"
+          opacity="0.85"
+        />
+
+        {/* Soft pastel neighborhood houses & trees on right */}
+        <g opacity="0.82">
+          {/* House 1 */}
+          <rect x="1256" y="218" width="44" height="36" fill="#FAF6EE" stroke="#DDD2BF" strokeWidth="1.2" />
+          <polygon points="1252,218 1278,196 1304,218" fill="#D4A387" />
+          <rect x="1272" y="232" width="12" height="14" rx="1" fill="#BACCD1" />
+          {/* House 2 */}
+          <rect x="1312" y="206" width="52" height="48" fill="#F6F0E4" stroke="#DDD2BF" strokeWidth="1.2" />
+          <polygon points="1308,206 1338,182 1368,206" fill="#B5C9C0" />
+          <rect x="1325" y="220" width="10" height="12" rx="1" fill="#C4D4D8" />
+          <rect x="1342" y="220" width="10" height="12" rx="1" fill="#C4D4D8" />
+          {/* House 3 */}
+          <rect x="1372" y="224" width="42" height="34" fill="#FAF6EE" stroke="#DDD2BF" strokeWidth="1.2" />
+          <polygon points="1368,224 1393,204 1418,224" fill="#D9B88C" />
+          {/* Soft trees */}
+          <circle cx="1238" cy="240" r="14" fill="#A9C4B8" />
+          <circle cx="1308" cy="246" r="12" fill="#9BB9AB" />
+          <circle cx="1416" cy="244" r="15" fill="#A9C4B8" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+function ConeIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11.5 5h5l4.2 16H7.3L11.5 5z" />
+      <path d="M4.5 21h19" />
+      <path d="M9.6 12.5h8.8" />
+      <path d="M8.5 16.8h11" />
+    </svg>
+  );
+}
+
+function DigestIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="6" width="20" height="18" rx="3" />
+      <path d="M4 11h20" />
+      <path d="M9 3.5v4.5M19 3.5v4.5" />
+      <path d="M9 15.5h5M9 19h8" />
+    </svg>
+  );
+}
+
+function PulseIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 15h4.5l2.5-6.5 3.5 13 2.5-8.5 2 2h6" />
+    </svg>
+  );
+}
+
+function RecordsIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <ellipse cx="12" cy="5.5" rx="7" ry="2.5" />
+      <path d="M5 5.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5" />
+      <path d="M5 10.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5" />
+    </svg>
+  );
+}
+
+function SourceLinkIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+      <path d="M9 13h6M9 17h4" />
+    </svg>
+  );
+}
+
+function CompassHonestIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <polygon points="15.5,8.5 13.4,13.4 8.5,15.5 10.6,10.6" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 9.5l3.5 3.5 7.5-8" />
     </svg>
   );
 }
@@ -517,17 +701,14 @@ export default function AskBox({
       <header className="cc-header">
         <div className="cc-header-inner">
           <button type="button" className="cc-brand" onClick={goHome}>
-            <CardBoxLogo size={36} />
-            <div>
-              <div className="cc-brand-title">CIVIC CATALOGER</div>
-              <div className="cc-brand-sub">Bay Area Public Open Data</div>
-            </div>
+            <BayAreaLogo size={38} />
+            <div className="cc-brand-title">Civic Cataloger</div>
           </button>
 
           <nav className="cc-nav" aria-label="Primary">
             <a href="/catalog">Cities</a>
             <a href="/catalog">Catalog</a>
-            <a href="/benchmark">Benchmark</a>
+            <a href="/benchmark">Accuracy</a>
           </nav>
 
           <div className="cc-header-actions">
@@ -550,6 +731,11 @@ export default function AskBox({
               </>
             ) : (
               <>
+                {smsHref && (
+                  <a href={smsHref} className="cc-header-phone-pill cc-desktop-only">
+                    Text {displayPhone}
+                  </a>
+                )}
                 <div className="cc-mobile-inline-nav">
                   <a href="/catalog">Cities</a>
                   <a href="/catalog">Catalog</a>
@@ -574,7 +760,7 @@ export default function AskBox({
             <button type="button" onClick={goHome}>Home</button>
             <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }}>Web Chat</button>
             <a href="/catalog">Browse 10,722 Datasets</a>
-            <a href="/benchmark">Benchmark</a>
+            <a href="/benchmark">Accuracy Test</a>
           </div>
         )}
       </header>
@@ -893,7 +1079,7 @@ export default function AskBox({
                     maxLength={500}
                     aria-label="Ask a follow-up question"
                   />
-                  <button type="submit" className="cc-btn-brass" disabled={busy || !draft.trim()}>
+                  <button type="submit" className="cc-btn-accent" disabled={busy || !draft.trim()}>
                     {busy ? "..." : "Ask"}
                   </button>
                 </form>
@@ -901,222 +1087,360 @@ export default function AskBox({
             </section>
           </main>
 
-          <footer className="cc-wood-strip">
+          <footer className="cc-slate-footer">
             Serving 34 Bay Area Cities &amp; Counties &middot; 10,722 Cataloged Datasets &middot; Same answers as the text line &middot;{" "}
             <a href="/catalog">Browse catalog</a>
           </footer>
         </>
       ) : (
-        /* ---------- Card-Catalog Landing View ---------- */
+        /* ---------- Bay Area Civic Landing View ---------- */
         <>
-          <main className="cc-hero-wrap">
-            <div className="cc-hero-left">
-              <h1 className="cc-h1">
-                Citywide open data,
-                <br />
-                one text away.
-              </h1>
-              <p className="cc-lead">
-                Ask about Bay Area cities, including live 311 &amp; hazard alerts &mdash; cited from official public records.
-              </p>
+          <section className="cc-hero-band">
+            <BayAreaBackdrop />
+            <main className="cc-hero-wrap">
+              <div className="cc-hero-left">
+                <h1 className="cc-h1">
+                  Heard a number at city hall? Check it by text.
+                </h1>
+                <p className="cc-lead">
+                  Real numbers from Bay Area city records and live 311 data &mdash; with the source. Free, no app.
+                </p>
 
-              <div className="cc-cta-row">
-                {smsHref ? (
-                  <a href={smsHref} className="cc-btn-green cc-btn-green-hero">
-                    <ChatBubbleIcon size={19} />
-                    <span>{ctaLabel}</span>
+                <div className="cc-cta-row">
+                  {smsHref ? (
+                    <a href={smsHref} className="cc-btn-green cc-btn-green-hero">
+                      <ChatBubbleIcon size={20} />
+                      <span>{ctaLabel}</span>
+                    </a>
+                  ) : (
+                    <button type="button" className="cc-btn-green cc-btn-green-hero" onClick={focusSearch}>
+                      <ChatBubbleIcon size={20} />
+                      <span>Text line opening soon &mdash; ask below</span>
+                    </button>
+                  )}
+                </div>
+
+                <p className="cc-cta-caption">
+                  Free &middot; No app &middot; No account &middot; Phone numbers never stored
+                </p>
+
+                <section className="cc-ask-card" aria-label="Try checking a number on the web">
+                  <div className="cc-ask-card-label">Or try it right here</div>
+                  <form
+                    className="cc-ask-form"
+                    onSubmit={(ev) => {
+                      ev.preventDefault();
+                      void ask(draft);
+                    }}
+                  >
+                    <input
+                      ref={landingInputRef}
+                      className="cc-input"
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      placeholder="Ask about SF, Oakland, San Jose..."
+                      maxLength={500}
+                      aria-label="Ask a question about Bay Area cities"
+                    />
+                    <button type="submit" className="cc-btn-accent" disabled={busy}>
+                      Ask
+                    </button>
+                  </form>
+                  <div className="cc-example-chips">
+                    {HERO_PILLS.map((ex) => (
+                      <button
+                        key={ex.label}
+                        type="button"
+                        className="cc-chip"
+                        onClick={() => void ask(ex.query)}
+                      >
+                        {ex.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="cc-box-note cc-mobile-only-block">
+                    Answers come only from Bay Area cities&apos; public data. If the data isn&apos;t there, it says so.
+                  </p>
+                </section>
+                <p className="cc-box-note cc-desktop-only-block">
+                  Answers come only from Bay Area cities&apos; public data. If the data isn&apos;t there, it says so instead of guessing.
+                </p>
+              </div>
+
+              {/* Rolling iPhone Preview (Desktop) */}
+              <div className="cc-phone-col" aria-label="Example text conversations">
+                <div className="cc-iphone">
+                  <div className="cc-iphone-screen">
+                    <div className="cc-ios-status">
+                      <span>9:41</span>
+                      <div className="cc-ios-island" />
+                      <div className="cc-ios-icons">
+                        <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor">
+                          <rect x="0" y="6" width="2.2" height="4" rx="0.6" />
+                          <rect x="3.5" y="4.2" width="2.2" height="5.8" rx="0.6" />
+                          <rect x="7" y="2.2" width="2.2" height="7.8" rx="0.6" />
+                          <rect x="10.5" y="0" width="2.2" height="10" rx="0.6" />
+                        </svg>
+                        <svg width="18" height="10" viewBox="0 0 20 11" fill="none">
+                          <rect x="0.7" y="1" width="15.5" height="9" rx="2.2" stroke="#111" strokeWidth="1.2" />
+                          <rect x="2.2" y="2.6" width="12.2" height="5.8" rx="1" fill="#111" />
+                          <rect x="17.2" y="3.5" width="1.8" height="4" rx="0.8" fill="#111" />
+                        </svg>
+                      </div>
+                    </div>
+
+                    <div className="cc-ios-nav">
+                      <span style={{ color: "#1B6B54", fontSize: 18, fontWeight: 500 }}>‹</span>
+                      <div className="cc-ios-contact">
+                        <div className="cc-ios-avatar">
+                          <BayAreaLogo size={26} />
+                        </div>
+                        <span className="cc-ios-name">Civic Cataloger</span>
+                      </div>
+                      <span style={{ width: 18 }} />
+                    </div>
+
+                    <div className="cc-ios-viewport">
+                      <div className="cc-ios-track">
+                        {[...EXAMPLE_SHOWCASE, ...EXAMPLE_SHOWCASE].map((ex, idx) => {
+                          const cmdHref =
+                            ex.smsCommand && phoneNumber
+                              ? `sms:${phoneNumber}?&body=${encodeURIComponent(ex.smsCommand)}`
+                              : null;
+                          return (
+                            <div key={idx} className="cc-ios-pair">
+                              {cmdHref ? (
+                                <a
+                                  href={cmdHref}
+                                  className="cc-ios-out cc-ios-clickable"
+                                  tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                                >
+                                  {ex.question}
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="cc-ios-out cc-ios-clickable"
+                                  onClick={() => void ask(ex.question)}
+                                  tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                                >
+                                  {ex.question}
+                                </button>
+                              )}
+                              <div className="cc-ios-in">
+                                {ex.answer}
+                                <a
+                                  href={ex.sourceUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="cc-ios-source"
+                                  tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
+                                >
+                                  Source: {ex.sourceLabel}
+                                </a>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="cc-ios-composer">
+                      <div className="cc-ios-plus">+</div>
+                      <div className="cc-ios-input">Text Message</div>
+                    </div>
+                  </div>
+                </div>
+                <p className="cc-phone-caption">Live scrolling examples &middot; hover to pause, tap any to try</p>
+              </div>
+            </main>
+          </section>
+
+          {/* ---------- 311 & Local Hazards Band ---------- */}
+          <section className="cc-311-band" aria-labelledby="cc-311-heading">
+            <div className="cc-section-inner">
+              <h2 id="cc-311-heading" className="cc-section-heading cc-desktop-only-block">
+                Track potholes, street issues, and local hazards
+              </h2>
+              <h2 className="cc-mobile-green-heading cc-mobile-only-block">
+                311 &amp; LOCAL UPDATES
+              </h2>
+
+              <div className="cc-311-grid">
+                <button
+                  type="button"
+                  className="cc-311-card"
+                  onClick={() => void ask("How many open pothole reports does SF have?")}
+                >
+                  <div className="cc-311-card-head">
+                    <span className="cc-311-icon">
+                      <ConeIcon />
+                    </span>
+                    <div className="cc-311-card-text">
+                      <div className="cc-311-card-title">Potholes &amp; Street Repairs</div>
+                      <p className="cc-311-card-desc">
+                        Live 311 counts for San Francisco, Oakland, Berkeley, and San Jose.
+                      </p>
+                    </div>
+                  </div>
+                </button>
+
+                {phoneNumber ? (
+                  <a
+                    href={`sms:${phoneNumber}?&body=${encodeURIComponent("SUBSCRIBE SF potholes weekly")}`}
+                    className="cc-311-card"
+                  >
+                    <div className="cc-311-card-head">
+                      <span className="cc-311-icon">
+                        <DigestIcon />
+                      </span>
+                      <div className="cc-311-card-text">
+                        <div className="cc-311-card-title">Neighborhood 311 Digests</div>
+                        <p className="cc-311-card-desc">
+                          Text <strong>SUBSCRIBE SF potholes weekly</strong> to track local fixes by city.
+                        </p>
+                      </div>
+                    </div>
                   </a>
                 ) : (
-                  <button type="button" className="cc-btn-green cc-btn-green-hero" onClick={focusSearch}>
-                    <ChatBubbleIcon size={19} />
-                    <span>Text line opening soon &mdash; ask below</span>
+                  <button
+                    type="button"
+                    className="cc-311-card"
+                    onClick={() => void ask("What was the most common Oakland 311 request recently?")}
+                  >
+                    <div className="cc-311-card-head">
+                      <span className="cc-311-icon">
+                        <DigestIcon />
+                      </span>
+                      <div className="cc-311-card-text">
+                        <div className="cc-311-card-title">Neighborhood 311 Digests</div>
+                        <p className="cc-311-card-desc">
+                          Text <strong>SUBSCRIBE SF potholes weekly</strong> to track local fixes by city.
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                )}
+
+                {phoneNumber ? (
+                  <a
+                    href={`sms:${phoneNumber}?&body=${encodeURIComponent("SUBSCRIBE earthquakes daily")}`}
+                    className="cc-311-card"
+                  >
+                    <div className="cc-311-card-head">
+                      <span className="cc-311-icon">
+                        <PulseIcon />
+                      </span>
+                      <div className="cc-311-card-text">
+                        <div className="cc-311-card-title">Earthquakes &amp; Storm Alerts</div>
+                        <p className="cc-311-card-desc">
+                          Text <strong>SUBSCRIBE earthquakes daily</strong> for live Bay Area USGS and weather updates.
+                        </p>
+                      </div>
+                    </div>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="cc-311-card"
+                    onClick={() => void ask("How many street trees does San Francisco have?")}
+                  >
+                    <div className="cc-311-card-head">
+                      <span className="cc-311-icon">
+                        <PulseIcon />
+                      </span>
+                      <div className="cc-311-card-text">
+                        <div className="cc-311-card-title">Earthquakes &amp; Storm Alerts</div>
+                        <p className="cc-311-card-desc">
+                          Text <strong>SUBSCRIBE earthquakes daily</strong> for live Bay Area USGS and weather updates.
+                        </p>
+                      </div>
+                    </div>
                   </button>
                 )}
               </div>
-
-              <p className="cc-cta-caption">
-                Free public service &middot; No app or account needed.
-              </p>
-
-              <p className="cc-web-divider">Or try from the web page</p>
-
-              <section className="cc-index-box" aria-label="Ask from the web page">
-                <form
-                  className="cc-index-form"
-                  onSubmit={(ev) => {
-                    ev.preventDefault();
-                    void ask(draft);
-                  }}
-                >
-                  <input
-                    ref={landingInputRef}
-                    className="cc-input"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Ask about San Francisco, Oakland, Palo Alto..."
-                    maxLength={500}
-                    aria-label="Ask a question about Bay Area cities"
-                  />
-                  <button type="submit" className="cc-btn-brass" disabled={busy}>
-                    Ask
-                  </button>
-                </form>
-                <div className="cc-example-chips">
-                  {HERO_PILLS.map((ex) => (
-                    <button
-                      key={ex.pill}
-                      type="button"
-                      className="cc-chip"
-                      onClick={() => void ask(ex.question)}
-                    >
-                      {ex.pill}
-                    </button>
-                  ))}
-                </div>
-              </section>
-              <p className="cc-box-note">
-                Answers come only from Bay Area cities&apos; public data. If the data isn&apos;t there, it says so instead of guessing.
-              </p>
-              <p className="cc-box-note">
-                Daily &amp; weekly 311 alert subscriptions are by text from Messages only.
-              </p>
             </div>
+          </section>
 
-            {/* Rolling iPhone Preview (Desktop only) */}
-            <div className="cc-phone-col" aria-label="Example text conversations">
-              <div className="cc-iphone">
-                <div className="cc-iphone-screen">
-                  <div className="cc-ios-status">
-                    <span>9:41</span>
-                    <div className="cc-ios-island" />
-                    <div className="cc-ios-icons">
-                      <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor">
-                        <rect x="0" y="6" width="2.2" height="4" rx="0.6" />
-                        <rect x="3.5" y="4.2" width="2.2" height="5.8" rx="0.6" />
-                        <rect x="7" y="2.2" width="2.2" height="7.8" rx="0.6" />
-                        <rect x="10.5" y="0" width="2.2" height="10" rx="0.6" />
-                      </svg>
-                      <svg width="18" height="10" viewBox="0 0 20 11" fill="none">
-                        <rect x="0.7" y="1" width="15.5" height="9" rx="2.2" stroke="#111" strokeWidth="1.2" />
-                        <rect x="2.2" y="2.6" width="12.2" height="5.8" rx="1" fill="#111" />
-                        <rect x="17.2" y="3.5" width="1.8" height="4" rx="0.8" fill="#111" />
-                      </svg>
+          {/* ---------- How It Works + Built For Trust ---------- */}
+          <section className="cc-info-band">
+            <div className="cc-section-inner">
+              <div className="cc-how-block">
+                <h2 className="cc-section-heading">How it works</h2>
+                <div className="cc-steps-grid">
+                  <div className="cc-step-item">
+                    <span className="cc-step-num" aria-hidden="true">1</span>
+                    <div>
+                      <div className="cc-step-title">Text a question</div>
+                      <p className="cc-step-desc">Ask about city numbers or 311 issues</p>
                     </div>
                   </div>
-
-                  <div className="cc-ios-nav">
-                    <span style={{ color: "#1b88ff", fontSize: 18, fontWeight: 500 }}>‹</span>
-                    <div className="cc-ios-contact">
-                      <div className="cc-ios-avatar">
-                        <CardBoxLogo size={20} />
-                      </div>
-                      <span className="cc-ios-name">Civic Cataloger</span>
-                      <span className="cc-ios-sub">Bay Area Public Data</span>
-                    </div>
-                    <svg width="18" height="14" viewBox="0 0 20 14" fill="none" stroke="#1b88ff" strokeWidth="1.5">
-                      <rect x="1" y="2" width="12" height="10" rx="2" />
-                      <path d="M13 5.5L18.5 2.5v9L13 8.5" strokeLinejoin="round" />
-                    </svg>
-                  </div>
-
-                  <div className="cc-ios-viewport">
-                    <div className="cc-ios-track">
-                      {[...EXAMPLE_SHOWCASE, ...EXAMPLE_SHOWCASE].map((ex, idx) => {
-                        const cmdHref =
-                          ex.smsCommand && phoneNumber
-                            ? `sms:${phoneNumber}?&body=${encodeURIComponent(ex.smsCommand)}`
-                            : null;
-                        return (
-                          <div key={idx} className="cc-ios-pair">
-                            {cmdHref ? (
-                              <a
-                                href={cmdHref}
-                                className="cc-ios-blue cc-ios-clickable"
-                                tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
-                              >
-                                {ex.question}
-                              </a>
-                            ) : (
-                              <button
-                                type="button"
-                                className="cc-ios-blue cc-ios-clickable"
-                                onClick={() => void ask(ex.question)}
-                                tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
-                              >
-                                {ex.question}
-                              </button>
-                            )}
-                            <div className="cc-ios-gray">
-                              {ex.answer}
-                              <a
-                                href={ex.sourceUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="cc-ios-source"
-                                tabIndex={idx >= EXAMPLE_SHOWCASE.length ? -1 : 0}
-                              >
-                                Source: {ex.sourceLabel}
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
+                  <div className="cc-step-item">
+                    <span className="cc-step-num" aria-hidden="true">2</span>
+                    <div>
+                      <div className="cc-step-title">We check city records</div>
+                      <p className="cc-step-desc">Searches official portals &amp; live 311 data</p>
                     </div>
                   </div>
-
-                  <div className="cc-ios-composer">
-                    <div className="cc-ios-plus">+</div>
-                    <div className="cc-ios-input">iMessage</div>
+                  <div className="cc-step-item">
+                    <span className="cc-step-num" aria-hidden="true">3</span>
+                    <div>
+                      <div className="cc-step-title">Get the number &amp; link</div>
+                      <p className="cc-step-desc">Exact count with source &amp; update date</p>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </main>
 
-          {/* Phone-only simple examples list (desktop shows these rolling inside the iPhone) */}
-          <section className="cc-mobile-recent" aria-label="Examples">
-            <h2 className="cc-mobile-section-title">WHAT YOU CAN TEXT</h2>
-            <ul className="cc-mobile-simple-list">
-              {EXAMPLE_SHOWCASE.slice(0, 3).map((ex) => {
-                const cmdHref =
-                  ex.smsCommand && phoneNumber
-                    ? `sms:${phoneNumber}?&body=${encodeURIComponent(ex.smsCommand)}`
-                    : null;
-                return (
-                  <li key={ex.question} className="cc-mobile-simple-row">
-                    {cmdHref ? (
-                      <a href={cmdHref} className="cc-mobile-simple-q">
-                        {ex.question}
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        className="cc-mobile-simple-q"
-                        onClick={() => void ask(ex.question)}
-                      >
-                        {ex.question}
-                      </button>
-                    )}
-                    <div className="cc-mobile-simple-meta">
-                      <span>{ex.shortAnswer}</span>
-                      <span>&middot;</span>
-                      {cmdHref ? (
-                        <a href={cmdHref}>Open in Messages ↗</a>
-                      ) : (
-                        <a href={ex.sourceUrl} target="_blank" rel="noreferrer">
-                          {ex.sourceLabel}
-                        </a>
-                      )}
+              <div className="cc-trust-block">
+                <h2 className="cc-section-heading cc-desktop-only-block">Built for trust</h2>
+                <h2 className="cc-mobile-green-heading cc-mobile-only-block">THREE PROMISES</h2>
+
+                <div className="cc-trust-grid cc-desktop-only-grid">
+                  <div className="cc-trust-item">
+                    <span className="cc-trust-icon"><RecordsIcon /></span>
+                    <div>
+                      <div className="cc-trust-title">Real numbers only</div>
+                      <p className="cc-trust-desc">Direct from official city records, never guessed.</p>
                     </div>
+                  </div>
+                  <div className="cc-trust-item">
+                    <span className="cc-trust-icon"><SourceLinkIcon /></span>
+                    <div>
+                      <div className="cc-trust-title">Always the source</div>
+                      <p className="cc-trust-desc">Every reply links the dataset and update date.</p>
+                    </div>
+                  </div>
+                  <div className="cc-trust-item">
+                    <span className="cc-trust-icon"><CompassHonestIcon /></span>
+                    <div>
+                      <div className="cc-trust-title">Honest when it can&apos;t</div>
+                      <p className="cc-trust-desc">Tells you plainly when the data isn&apos;t there.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <ul className="cc-mobile-promises cc-mobile-only-block">
+                  <li>
+                    <span className="cc-check-icon"><CheckIcon /></span>
+                    <span>Real numbers only</span>
                   </li>
-                );
-              })}
-            </ul>
+                  <li>
+                    <span className="cc-check-icon"><CheckIcon /></span>
+                    <span>Always the source</span>
+                  </li>
+                  <li>
+                    <span className="cc-check-icon"><CheckIcon /></span>
+                    <span>Honest when it can&apos;t</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
           </section>
 
-          <footer className="cc-clean-footer">
-            Covers 34 Bay Area cities &amp; counties &middot; 10,722 official datasets &middot;{" "}
-            <a href="/catalog">Browse catalog</a> &middot; <a href="/benchmark">Benchmark</a>
+          <footer className="cc-slate-footer">
+            34 Bay Area cities &amp; counties &middot; 10,722 official datasets &middot;{" "}
+            <a href="/catalog">Browse catalog</a> &middot; <a href="/benchmark">Accuracy test</a>
           </footer>
         </>
       )}

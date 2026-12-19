@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata = {
-  title: "Civic Cataloger — Citywide open data, one text away",
-  description: "Search 10,722 Bay Area government datasets by text or on the web. Real numbers, cited to the city's source.",
+  title: "Civic Cataloger — Heard a number at city hall? Check it by text.",
+  description: "Real numbers from Bay Area city records and live 311 data, with the source. Free, no app.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
