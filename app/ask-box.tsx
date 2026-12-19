@@ -282,6 +282,26 @@ function ChatBubbleIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+function initialProgressLabel(question: string): string {
+  const m = question.toLowerCase();
+  const city =
+    /\b(san francisco|sf)\b/.test(m)
+      ? "San Francisco"
+      : /\boakland\b/.test(m)
+        ? "Oakland"
+        : /\bsan jose\b/.test(m)
+          ? "San Jose"
+          : /\bberkeley\b/.test(m)
+            ? "Berkeley"
+            : /\bpalo alto\b/.test(m)
+              ? "Palo Alto"
+              : "Bay Area";
+  if (/\b(311|pothole|dumping|graffiti|encampment|cleaning|abandoned)\b/.test(m)) {
+    return `Querying ${city} 311 open data…`;
+  }
+  return `Searching ${city} open data…`;
+}
+
 export default function AskBox({
   phoneNumber,
   displayPhone,
@@ -293,6 +313,7 @@ export default function AskBox({
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [badge, setBadge] = useState<Badge | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [convId, setConvId] = useState<string>("");
@@ -348,6 +369,19 @@ export default function AskBox({
   }, [loadTurns]);
 
   useEffect(() => {
+    if (!busy) {
+      setElapsedMs(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setElapsedMs(0);
+    const id = setInterval(() => {
+      setElapsedMs(Date.now() - startedAt);
+    }, 100);
+    return () => clearInterval(id);
+  }, [busy]);
+
+  useEffect(() => {
     if (chatOpen) {
       endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
@@ -375,7 +409,7 @@ export default function AskBox({
     setMenuOpen(false);
     setBusy(true);
     setDraft("");
-    setThread((t) => [...t, { question: q, progress: ["Connecting to open data catalog..."] }]);
+    setThread((t) => [...t, { question: q, progress: [initialProgressLabel(q)] }]);
 
     const appendProgress = (label: string) => {
       if (!label) return;
@@ -566,6 +600,10 @@ export default function AskBox({
   const stampSeconds = badge?.latencyMs ? `${(badge.latencyMs / 1000).toFixed(1)}s` : "2.2s";
   const ctaLabel = phoneNumber ? `Text START to ${displayPhone}` : "Text line opening soon";
   const smsHref = phoneNumber ? `sms:${phoneNumber}?&body=START` : undefined;
+  const activeExchange = busy ? thread[thread.length - 1] : undefined;
+  const activeStepLabel =
+    activeExchange?.progress?.[activeExchange.progress.length - 1] ?? "Querying open data…";
+  const elapsedLabel = `${(elapsedMs / 1000).toFixed(1)}s`;
 
   return (
     <div className="cc-shell">
@@ -723,19 +761,26 @@ export default function AskBox({
                             Could not answer ({x.error}). Your question is back in the box — press Ask to try again.
                           </div>
                         ) : (
-                          <ol className="cc-progress-list" aria-label="Lookup progress">
-                            {steps.map((label, idx) => {
-                              const isCurrent = idx === steps.length - 1;
-                              return (
-                                <li key={`${idx}-${label}`} className={isCurrent ? "cc-progress-item active" : "cc-progress-item done"}>
-                                  <span className="cc-progress-marker" aria-hidden="true">
-                                    {isCurrent ? <span className="cc-progress-dot" /> : "✓"}
-                                  </span>
-                                  <span>{label}</span>
-                                </li>
-                              );
-                            })}
-                          </ol>
+                          <div className="cc-progress-box" role="status" aria-live="polite" aria-label="Lookup progress">
+                            <div className="cc-progress-head">
+                              <span className="cc-spinner" aria-hidden="true" />
+                              <span className="cc-progress-current">{steps[steps.length - 1]}</span>
+                              <span className="cc-progress-timer">{elapsedLabel}</span>
+                            </div>
+                            <div className="cc-progress-bar" aria-hidden="true">
+                              <div className="cc-progress-bar-fill" />
+                            </div>
+                            {steps.length > 1 && (
+                              <ol className="cc-progress-list">
+                                {steps.slice(0, -1).map((label, idx) => (
+                                  <li key={`${idx}-${label}`} className="cc-progress-item done">
+                                    <span className="cc-progress-marker" aria-hidden="true">✓</span>
+                                    <span>{label}</span>
+                                  </li>
+                                ))}
+                              </ol>
+                            )}
+                          </div>
                         )}
                       </div>
                       {x.reply && x.suggestion && !x.suggestionDismissed && (
@@ -916,6 +961,14 @@ export default function AskBox({
               </div>
 
               <div className="cc-chat-footer-bar">
+                {busy && (
+                  <div className="cc-live-status-bar" role="status" aria-live="polite">
+                    <span className="cc-spinner cc-spinner-sm" aria-hidden="true" />
+                    <span className="cc-live-status-text">{activeStepLabel}</span>
+                    <span className="cc-live-status-time">{elapsedLabel}</span>
+                  </div>
+                )}
+
                 <div className="cc-chat-pills">
                   {FOLLOW_UP_PILLS.map((p) => (
                     <button

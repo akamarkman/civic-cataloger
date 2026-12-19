@@ -5,6 +5,26 @@ import { detectSubscriptionSuggestion } from "@/lib/subscriptions";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+function immediateProgressLabel(message: string): string {
+  const m = message.toLowerCase();
+  const city =
+    /\b(san francisco|sf)\b/.test(m)
+      ? "San Francisco"
+      : /\boakland\b/.test(m)
+        ? "Oakland"
+        : /\bsan jose\b/.test(m)
+          ? "San Jose"
+          : /\bberkeley\b/.test(m)
+            ? "Berkeley"
+            : /\bpalo alto\b/.test(m)
+              ? "Palo Alto"
+              : "Bay Area";
+  if (/\b(311|pothole|dumping|graffiti|encampment|cleaning|abandoned)\b/.test(m)) {
+    return `Querying ${city} 311 open data…`;
+  }
+  return `Searching ${city} open data…`;
+}
+
 /** The web box: answers exactly as the text line does. Body: { message, conversation?, stream? }. */
 export async function POST(request: Request) {
   let body: { message?: unknown; conversation?: unknown; stream?: unknown };
@@ -43,6 +63,9 @@ export async function POST(request: Request) {
       const send = (event: string, data: unknown) => {
         controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       };
+      // Flush headers & first status line immediately before DB/cold-start work begins.
+      controller.enqueue(encoder.encode(`: stream-open\n\n`));
+      send("progress", { step: "connect", label: immediateProgressLabel(message) });
       try {
         const { reply, brain } = await replyTo(conversation, "web", message, (progress) => {
           send("progress", progress);

@@ -266,7 +266,8 @@ export function cleanReply(text: string): string {
     .replace(/<think>[\s\S]*?<\/think>/g, "")
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "")
-    .replace(/[*_`#]+/g, "")
+    .replace(/[*`#]+/g, "")
+    .replace(/(^|[^\w])_+|_+([^\w]|$)/g, "$1$2")
     .replace(/\s+/g, " ")
     .trim();
 }

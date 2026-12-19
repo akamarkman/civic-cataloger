@@ -22,3 +22,12 @@ describe("withTimeout", () => {
     await expect(withTimeout(new Promise(() => {}), 20, "too slow")).rejects.toThrow("too slow");
   });
 });
+
+describe("cleanReply", () => {
+  test("strips markdown but keeps underscores inside field labels like pavement_defect", async () => {
+    const { cleanReply } = await import("@/lib/brain");
+    expect(cleanReply("571 open reports (**Street Defect** / `pavement_defect` / _Open_)")).toBe(
+      "571 open reports (Street Defect / pavement_defect / Open)",
+    );
+  });
+});
