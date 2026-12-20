@@ -4,25 +4,24 @@ Civic Cataloger, Merry Shipmas 2026 (Linq: One Text Away). Live at https://civic
 
 Each version lists what changed, the feedback behind it, and the code. Peer reviews came through the event's tester flow.
 
-## v7, Dec 19: visible progress while it works, cities with no public data, and plain outage notices
+## v7, Dec 19: live embedded progress feedback, cities with no public data, and plain outage notices
 
 Feedback behind this release:
 
 1. **Peer review on v6:** *"Tapped 'Open potholes in SF': got 571 open reports (as of Dec 17) with exact 311 filters (Street Defect/pavementdefect/Open), source link and 6.2s timing—very trustworthy. The alert topic+city picker right after is a smart next step. Improvement: answer took a few seconds with little progress feedback in the embedded view; a streaming/status line ('querying 311…') would reassure first-time users."*
-2. **Outside user (not a builder or tester):** asked about **Concord**. Concord publishes no open data, so there is nothing to look up. It is one of 73 Bay Area cities in the same position, which is why the catalog covers 34 places. Before this release the reply said it couldn't look Concord up, with no reason and no one to ask.
-3. **City portal outage (Dec 19):** the company that runs many city data portals, including Oakland's and San Francisco's, went down during testing. Replies failed with a vague "couldn't look that up."
+2. **Outside user (not a builder or peer tester):** wanted information about **Concord**. Concord publishes no open data, so there is nothing to look up; 76 of the Bay Area's 101 cities are in the same position, which is why the catalog lists 34 places. Before, the AI said it couldn't look Concord up, with no reason and no one to ask.
+3. **Live portal outage (Dec 19):** Oakland and San Francisco's open-data portals briefly went down during testing.
 
-What we changed, by feedback item:
+What we changed:
 
-1. **Progress shows right away (review 1).** A status line such as *Querying San Francisco 311 open data…* now appears in about 0.6 seconds instead of 3.2. A spinner, a progress bar and a running timer sit just above the input box, so they stay in view even in the small embedded preview on the event site.
-   **Field names shown correctly (review 1).** The reviewer's quote shows `pavementdefect`: the display was removing underscores. It now shows the city's real field name, `pavement_defect`.
-2. **Straight answers for 73 cities with no public data (Concord question).** A question naming one of these cities gets an instant reply written by code, not the AI, on both the text line and the web box:
-   > Concord doesn't publish its city data online, so I can't look that up.
-   > For this, try Concord City Hall: 925-671-3430.
-   > I can answer from Contra Costa County's public data: ask about it by name.
-
-   Police and crime questions get the city's police non-emergency line where one is listed (Concord: 925-671-3333). Phone numbers for the 8 largest of these cities (Concord, Daly City, Walnut Creek, Cupertino, Novato, San Mateo, Pleasanton, San Rafael) were copied from each city's own website on Dec 19. The rest get no number rather than a guessed one. Alameda, Napa and Sonoma are excluded because each shares a name with a county we cover. Covered places such as "Santa Clara County", "East Palo Alto" and "South San Francisco" still get normal lookups.
-3. **Plain outage replies (portal outage).** When a city's data site is down, the reply says so, names the site, and makes clear the problem is on the city's side, not Civic Cataloger's.
+- **Immediate progress feedback in embedded views:** flushed the first SSE status line immediately before database initialization (`Querying San Francisco 311 open data…` in ~0.6 s instead of waiting ~3.2 s), added a live spinner, animated progress bar, ticking elapsed timer, and a sticky status strip directly above the input bar so progress stays visible in compact embedded frames.
+- **Label formatting:** kept underscores inside dataset field labels (`pavement_defect` instead of `pavementdefect`) while still stripping markdown.
+- **Instant straight answers for 73 unlisted Bay Area cities:** a question naming one of 73 cities with no public open-data portal gets an instant reply written by code (no AI lookup) on both the text line and the web box:
+  > Concord doesn't publish its city data online, so I can't look that up.
+  > For this, try Concord City Hall: 925-671-3430.
+  > I can answer from Contra Costa County's public data: ask about it by name.
+- Police and crime questions get the city's police non-emergency line when it lists one (Concord: 925-671-3333). Phone numbers for 8 of the largest of these cities (Concord, Daly City, Walnut Creek, Cupertino, Novato, San Mateo, Pleasanton, San Rafael) were copied from each city's own website on Dec 19; the rest get no number rather than a guessed one. Alameda, Napa and Sonoma are left out because each shares its name with a county we cover, and covered places ("Santa Clara County", "East Palo Alto", "South San Francisco") still get normal lookups.
+- **Plain city-outage replies:** when a city's own data portal is unreachable, replies say plainly that the city's data site is down right now rather than giving a vague failure.
 
 Code: `45ec035`, `e67a82a`, `62a4268`, with checks in `test/unlisted-cities.test.ts` and `test/label-fields.test.ts`.
 
