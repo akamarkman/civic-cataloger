@@ -4,6 +4,28 @@ import "./globals.css";
 export const metadata = {
   title: "Civic Cataloger — Heard a number at city hall? Check it by text.",
   description: "Real numbers from Bay Area city records and live 311 data, with the source. Free, no app.",
+  metadataBase: new URL("https://civic-cataloger.vercel.app"),
+  openGraph: {
+    type: "website",
+    url: "https://civic-cataloger.vercel.app",
+    siteName: "Civic Cataloger",
+    title: "Civic Cataloger — Heard a number at city hall? Check it by text.",
+    description: "Real numbers from Bay Area city records and live 311 data, with the source. Free, no app.",
+    images: [
+      {
+        url: "https://civic-cataloger.vercel.app/og.png",
+        width: 1200,
+        height: 630,
+        alt: "Civic Cataloger home page: Heard a number at city hall? Check it by text.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Civic Cataloger — Heard a number at city hall? Check it by text.",
+    description: "Real numbers from Bay Area city records and live 311 data, with the source. Free, no app.",
+    images: ["https://civic-cataloger.vercel.app/og.png"],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
