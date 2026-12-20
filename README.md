@@ -62,7 +62,7 @@ Seven versions shipped during the week; the full list is in [CHANGELOG.md](CHANG
 | v4 (Dec 18) | Text SUBSCRIBE for 311 and hazard alerts; home page rebuilt around texting and then simplified | Peer review by @arabella: "too much text" |
 | v5 (Dec 18) | Says upfront it answers only from city data; never invents a number; names the right city contact when it can't answer; every answer under 15 s (slowest was 25 s, 3 of 18 failed; now none over 12 s) | Our own testing: some answers were slow (Palo Alto up to 25 s) and the model could fill gaps from memory |
 | v6 (Dec 18) | Home page rebuilt around "Heard a number at city hall? Check it by text." for all ages; catalog page redesigned | Our use case: checking claims at council meetings |
-| v7 (Dec 19) | Instant live progress spinner, timer and sticky status line in embedded views (`Querying San Francisco 311 open data…`); instant straight answer + checked city phone + county pointer for 73 Bay Area cities with no open data; plain message when a city's portal is down | Peer review on v6 ("little progress feedback in the embedded view"); outside user's Concord question; Dec 19 city portal outage |
+| v7 (Dec 19) | Progress shows within a second while it looks things up, even in the event site's small preview; instant straight answers with a checked city phone number for 73 Bay Area cities that publish no data; a plain message when a city's data site is down | Peer review on v6 ("little progress feedback in the embedded view"); an outside user's Concord question; the Dec 19 city portal outage |
 
 ## Real users
 
@@ -76,7 +76,7 @@ Real texters are counted with the event's own counter: each sender is sent as a 
 | Peer reviewer @lu403369069lu | "The 'Looking up' state sat silent ... add progress steps; also surface the dataset's last-updated date." | v2: live progress steps, and the city's last-updated date beside every answer. |
 | Peer reviewer @plucky-koala | Wanted "a one-line note on what a count includes (e.g. open vs. all reports)"; also saw a blank preview inside the event site. | v3: every answer now says what it counted ("574 open pothole reports ... status Open", "all records counted"). We tested the blank preview at every embedding setting and could not reproduce it; the page blocks no embedding. |
 | Peer reviewer @arabella | "Too much text." | v4: simpler home page, shorter subtitle, clearer Ask button, simpler examples on phones. |
-| Peer reviewer on v6 | "Answer took a few seconds with little progress feedback in the embedded view; a streaming/status line ('querying 311…') would reassure first-time users." | v7: flushed the first status line immediately before database init (`Querying San Francisco 311 open data…`), added a live spinner, animated bar, ticking timer and sticky status bar above the input box for compact embedded frames, and preserved underscores in field labels (`pavement_defect`). |
+| Peer reviewer on v6 | "Answer took a few seconds with little progress feedback in the embedded view; a streaming/status line ('querying 311…') would reassure first-time users." | v7: a status line (*Querying San Francisco 311 open data…*) now appears in about 0.6 s instead of 3.2 s, with a spinner, progress bar and timer kept above the input box in small embedded views. Field names now keep their underscores (`pavement_defect`). |
 
 ## How it works
 
